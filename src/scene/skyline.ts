@@ -288,6 +288,31 @@ export function buildLandmarks(bag: DisposeBag, mats: CityMaterials): Landmark[]
       glow.push(landmarkMesh(bag, b, mats, group))
     }
 
+    if (dst.id === 'workshop') {
+      // DRAFTING HALL: a works hall with a sawtooth skylight roof, a stepped
+      // drafting tower, and a brass gantry crane on top (things get built here).
+      const b = new Bucket()
+      windowBox(b.body, 24.2, 15, 17.6, x, 0, z, 2, 50)
+      for (let k = 0; k < 5; k++) {
+        // triangular prisms (3-sided cylinders) laid along X = sawtooth roof
+        const prism = new THREE.CylinderGeometry(1.9, 1.9, 23, 3)
+        prism.rotateZ(Math.PI / 2)
+        solid(b.body, prism, x, 15.9, z - 7 + k * 3.5)
+      }
+      const t1 = snapH(18)
+      windowBox(b.body, 11, t1, 11, x - 5, 15, z + 3, 7, 14)
+      solid(b.brass, new THREE.BoxGeometry(11.5, 0.5, 11.5), x - 5, 15 + t1, z + 3)
+      const t2 = snapH(12)
+      windowBox(b.body, 7.7, t2, 7.7, x - 5, 15 + t1, z + 3, 4, 22)
+      const roof = 15 + t1 + t2
+      // gantry: two posts, a boom, a hook line
+      for (const sz of [-3, 3]) solid(b.brass, new THREE.BoxGeometry(0.4, 7, 0.4), x - 7, roof + 3.5, z + 3 + sz)
+      solid(b.brass, new THREE.BoxGeometry(16, 0.5, 0.6), x - 1, roof + 7, z + 3)
+      solid(b.brass, new THREE.BoxGeometry(0.12, 6, 0.12), x + 6, roof + 4, z + 3)
+      solid(b.brass, new THREE.BoxGeometry(1, 0.8, 1), x + 6, roof + 0.8, z + 3)
+      glow.push(landmarkMesh(bag, b, mats, group))
+    }
+
     if (dst.id === 'tribunal') {
       // HALL OF VERDICTS: wide podium with a brass colonnade, tower, pyramid crown.
       const b = new Bucket()

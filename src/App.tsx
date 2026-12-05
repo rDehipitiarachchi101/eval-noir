@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SceneHost } from './ui/SceneHost'
 import { Concepts } from './ui/Concepts'
 import { Lab } from './ui/Lab'
+import { Workshop } from './ui/Workshop'
 import { Tribunal } from './ui/Tribunal'
 import { Foundry } from './ui/Foundry'
 import { DISTRICTS, type DistrictId } from './districts'
@@ -178,7 +179,7 @@ export default function App() {
             <div className="district">
               <p className="lede">
                 You ship agents that edit code, answer from docs and query warehouses. This city teaches you to prove they work, using two kinds of
-                evaluation that do different jobs.
+                evaluation that do different jobs. Follow the districts in order: learn the ideas, build a suite yourself, then sharpen your judgment.
               </p>
               <div className="dcards">
                 {DISTRICTS.map((d) => (
@@ -187,18 +188,22 @@ export default function App() {
                     <span>
                       <b>{d.name}</b>
                       <em>{d.blurb}</em>
+                      <i>After this you can: {d.outcome}</i>
                     </span>
                   </button>
                 ))}
               </div>
               <p className="small">
-                Drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click a tower to fly there. Keys: 1–4 districts, 0 overview, H hide the interface.
+                Drag to orbit, right-drag or two fingers to pan, scroll to zoom. Click a tower to fly there. Keys: 1–5 districts, 0 overview, H hide the interface.
               </p>
             </div>
           )}
           {/* All districts stay mounted so their state survives navigation. */}
           <div hidden={district !== 'concepts'}>
             <Concepts onHighlight={onHighlight} />
+          </div>
+          <div hidden={district !== 'workshop'}>
+            <Workshop />
           </div>
           <div hidden={district !== 'lab'}>
             <Lab promoted={sim.promoted} />

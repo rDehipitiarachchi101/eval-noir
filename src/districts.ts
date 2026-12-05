@@ -1,9 +1,9 @@
 /**
- * The four districts of the city. Each is a landmark tower that stands for one
- * part of the curriculum. Shared by the 3D scene (positions, camera framing)
- * and the UI (names, blurbs). Plain data only, no Three.js imports.
+ * The five districts of the city, in learning-path order. Each is a landmark
+ * that stands for one part of the curriculum. Shared by the 3D scene (positions,
+ * camera framing) and the UI (names, blurbs). Plain data only, no Three.js imports.
  */
-export type DistrictId = 'concepts' | 'lab' | 'tribunal' | 'foundry'
+export type DistrictId = 'concepts' | 'workshop' | 'lab' | 'tribunal' | 'foundry'
 
 export interface District {
   id: DistrictId
@@ -11,6 +11,8 @@ export interface District {
   name: string
   landmark: string
   blurb: string
+  /** what you can do after finishing this district (shown on the learning path) */
+  outcome: string
   /** ground position of the landmark */
   x: number
   z: number
@@ -27,17 +29,31 @@ export const DISTRICTS: District[] = [
     name: 'The Observatory',
     landmark: 'Vault & Lens',
     blurb: 'Mental model: what closed and open evals are, and the grader spectrum between them.',
+    outcome: 'Explain when to use each kind of eval, and which grader fits.',
     x: -52,
     z: 14,
     height: 74,
     view: { yaw: -30, pitch: 13, dist: 150 },
   },
   {
-    id: 'lab',
+    id: 'workshop',
     numeral: 'II',
+    name: 'The Workshop',
+    landmark: 'Drafting Hall',
+    blurb: 'Hands-on: build one complete eval suite for a SQL agent, step by step.',
+    outcome: 'Write criteria, build a dataset, code a grader, calibrate a judge, triage results, ship to CI.',
+    x: -50,
+    z: -44,
+    height: 56,
+    view: { yaw: -22, pitch: 15, dist: 118 },
+  },
+  {
+    id: 'lab',
+    numeral: 'III',
     name: 'The Eval Lab',
     landmark: 'Lab Exchange',
     blurb: 'Run both kinds of eval against real agent traces and inject failures.',
+    outcome: 'Predict which checks catch which agent failures, and what each costs.',
     x: 2,
     z: -30,
     height: 84,
@@ -45,10 +61,11 @@ export const DISTRICTS: District[] = [
   },
   {
     id: 'tribunal',
-    numeral: 'III',
+    numeral: 'IV',
     name: 'The Tribunal',
     landmark: 'Hall of Verdicts',
     blurb: 'Test your intuition: closed, open, or both in sequence?',
+    outcome: 'Pick the right eval for a failure mode quickly, and justify it.',
     x: 54,
     z: 8,
     height: 70,
@@ -56,10 +73,11 @@ export const DISTRICTS: District[] = [
   },
   {
     id: 'foundry',
-    numeral: 'IV',
+    numeral: 'V',
     name: 'The Ratchet Foundry',
     landmark: 'Ratchet Works',
     blurb: 'Turn production discoveries into cheap regression checks, week by week.',
+    outcome: 'Run evals continuously and ratchet discoveries into CI.',
     x: 6,
     z: 52,
     height: 46,

@@ -493,6 +493,13 @@ button:disabled {
   font-size: 14px;
   color: var(--dim);
 }
+.dcard i {
+  display: block;
+  margin-top: 4px;
+  font: 12.5px/1.4 var(--mono);
+  font-style: normal;
+  color: var(--brass);
+}
 .dnum {
   flex: none;
   display: grid;
@@ -1369,6 +1376,339 @@ input[type='range'] {
   color: var(--brass-hi);
 }
 
+/* ------------------------------------------------------------ workshop */
+.stepper {
+  scroll-margin-top: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.stepper button {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid var(--line-soft);
+  text-align: left;
+  font: 12.5px/1.2 var(--mono);
+  color: var(--dim);
+}
+.stepper button:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+.stepper button.on {
+  border-color: var(--brass);
+  color: var(--ink);
+  background: var(--panel-2);
+}
+.stepper .sn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  font: 13px/1 var(--display);
+}
+.stepper button.done .sn {
+  background: var(--pass);
+  border-color: var(--pass);
+  color: #0d0709;
+}
+.sub {
+  margin: 6px 0 0;
+  font: 600 13px/1.3 var(--mono);
+  color: var(--brass);
+}
+.picks,
+.cases,
+.graded,
+.outputs,
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.picks li,
+.cases li,
+.graded li,
+.outputs li {
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid transparent;
+}
+.picks li.right,
+.cases li.right,
+.graded li.right {
+  border-left-color: var(--pass);
+}
+.picks li.wrong,
+.cases li.wrong,
+.graded li.wrong,
+.outputs li.wrong {
+  border-left-color: var(--fail);
+}
+.cases li.on {
+  background: var(--panel-2);
+}
+.picks label,
+.cases label,
+.opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  cursor: pointer;
+}
+.picks input,
+.cases input,
+.opt input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--brass);
+}
+.why {
+  margin: 6px 0 0 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--dim);
+}
+p.why {
+  display: block;
+}
+.graded .why,
+.outputs .why {
+  margin-left: 0;
+}
+.verdict-tag {
+  font: 600 11.5px/1.4 var(--mono);
+  padding: 0 6px;
+  border: 1px solid currentColor;
+}
+.v-good {
+  color: var(--pass);
+}
+.v-vague {
+  color: var(--open);
+}
+.v-overfit {
+  color: var(--fail);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 3px 8px;
+  border: 1px dashed var(--line-soft);
+  font: 12px/1.3 var(--mono);
+  color: var(--faint);
+}
+.chip.on {
+  border: 1px solid var(--pass);
+  color: var(--pass);
+}
+.cat {
+  font: 11.5px/1 var(--mono);
+  color: var(--brass);
+  margin-right: 4px;
+}
+.behave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0 28px;
+}
+.cluster .behave {
+  margin-left: 0;
+}
+.behave button {
+  min-height: 34px;
+  padding: 4px 9px;
+  background: transparent;
+  border: 1px solid var(--line-soft);
+  font: 12px/1.2 var(--mono);
+  color: var(--dim);
+}
+.behave button:hover {
+  color: var(--ink);
+  border-color: var(--line);
+}
+.behave button.on {
+  color: #150d08;
+  background: var(--brass);
+  border-color: var(--brass);
+}
+.editor {
+  width: 100%;
+  min-height: 260px;
+  padding: 10px 12px;
+  resize: vertical;
+  background: #07040a;
+  color: #e9dcc2;
+  border: 1px solid var(--line);
+  font: 13px/1.55 var(--mono);
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.editor:focus {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: -2px;
+}
+.err {
+  padding: 10px 12px;
+  border: 1px solid var(--fail);
+  background: rgba(255, 93, 79, 0.1);
+  font: 13px/1.4 var(--mono);
+  color: #ffd2cc;
+}
+.g-head,
+.o-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.g-head .mini {
+  margin-right: auto;
+}
+.g-sql {
+  display: block;
+  margin: 4px 0;
+  font-size: 12px;
+  color: #dccfb6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.o-text {
+  margin: 6px 0 4px;
+  font-size: 14px;
+}
+.lab {
+  display: flex;
+  gap: 4px;
+}
+.lab button {
+  min-width: 56px;
+  min-height: 32px;
+  background: transparent;
+  border: 1px solid var(--line-soft);
+  font: 12px/1 var(--mono);
+  color: var(--dim);
+}
+.lab button.on.l-pass {
+  background: var(--pass);
+  border-color: var(--pass);
+  color: #0d0709;
+}
+.lab button.on.l-fail {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: #fff;
+}
+.o-judge b.ok {
+  color: var(--pass);
+}
+.o-judge b.no {
+  color: var(--fail);
+}
+.o-judge .dis {
+  color: var(--fail);
+}
+.rubric {
+  display: grid;
+  gap: 10px;
+}
+.rubric fieldset {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line-soft);
+  display: grid;
+  gap: 6px;
+}
+.rubric legend {
+  padding: 0 4px;
+  font: 600 12px/1 var(--mono);
+  color: var(--brass);
+}
+.opt span {
+  font-size: 13.5px;
+  color: var(--dim);
+}
+.opt b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.report th,
+.report td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font: 12.5px/1.3 var(--mono);
+  text-align: right;
+}
+.report th:first-child,
+.report tbody th {
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.report td.bad {
+  color: var(--fail);
+}
+.cluster.missed {
+  border-left-color: var(--fail);
+}
+.cluster.missed .cl-ex {
+  color: var(--fail);
+}
+.cluster.right {
+  border-left-color: var(--pass);
+}
+.checklist li {
+  font: 13.5px/1.4 var(--mono);
+  color: var(--faint);
+}
+.checklist li.ok {
+  color: var(--pass);
+}
+.ws-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.linkish {
+  justify-self: start;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  font: 12.5px/1 var(--mono);
+  color: var(--faint);
+  text-decoration: underline;
+}
+.linkish:hover {
+  color: var(--fail);
+}
+
 /* -------------------------------------------------------------- narrow */
 @media (max-width: 900px) {
   :root {
@@ -1417,6 +1757,7 @@ input[type='range'] {
     display: none;
   }
   .twin,
+  .stepper,
   .results,
   .choices,
   .tiles {
