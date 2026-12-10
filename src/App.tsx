@@ -36,13 +36,14 @@ export default function App() {
   })
   const [motion, setMotion] = useState(true)
   const [grain, setGrain] = useState(true)
+  const [rain, setRain] = useState(true)
   const [sim, setSim] = useState<SimState>(initialSim)
   const [wide, setWide] = useState(() => window.innerWidth > 900)
   const scene = useRef<CityScene | null>(null)
   const labels = useRef(new Map<DistrictId, HTMLElement>())
   // latest display settings, applied when the scene (re)mounts
-  const settings = useRef({ motion, grain, shift: panelOpen && !uiHidden && wide })
-  settings.current = { motion, grain, shift: panelOpen && !uiHidden && wide }
+  const settings = useRef({ motion, grain, rain, shift: panelOpen && !uiHidden && wide })
+  settings.current = { motion, grain, rain, shift: panelOpen && !uiHidden && wide }
 
   const go = useCallback((id: DistrictId | null) => {
     setDistrict(id)
@@ -57,6 +58,7 @@ export default function App() {
       for (const [id, el] of labels.current) s.setLabel(id, el)
       s.setMotion(settings.current.motion)
       s.setGrain(settings.current.grain)
+      s.setRain(settings.current.rain)
       s.setFrameShift(settings.current.shift)
       s.focus(fromHash(), true)
     },
@@ -87,6 +89,7 @@ export default function App() {
   }, [quality])
   useEffect(() => scene.current?.setMotion(motion), [motion])
   useEffect(() => scene.current?.setGrain(grain), [grain])
+  useEffect(() => scene.current?.setRain(rain), [rain])
 
   // global keys: 0–4 districts, H hide UI, Esc collapse panel
   useEffect(() => {
@@ -147,6 +150,9 @@ export default function App() {
           </button>
           <button type="button" aria-pressed={grain} onClick={() => setGrain(!grain)}>
             Grain
+          </button>
+          <button type="button" aria-pressed={rain} onClick={() => setRain(!rain)}>
+            Rain
           </button>
           <button type="button" aria-pressed={motion} onClick={() => setMotion(!motion)}>
             Motion

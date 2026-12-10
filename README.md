@@ -41,6 +41,8 @@ src/scene/
   skyline.ts     procedural Deco towers (setbacks, crowns), landmarks, geometry merging
   textures.ts    CanvasTexture window atlas (map + emissiveMap), streets, glows
   blimp.ts       faceted blimp + additive searchlight cone + real SpotLight
+  world.ts       street life: instanced traffic, police cruisers with light bars,
+                 Deco street lamps, neon blade signs, shader-driven rain
   beam.ts        fake-volumetric additive beam shader
   disposables.ts DisposeBag: every GPU resource is tracked and freed together
 src/eval/
@@ -59,6 +61,7 @@ src/ui/          React panels; App.tsx wires them to the scene
 - **New workflow**: add a `Scenario` in `scenarios.ts`. Keep `build('none')` clean, and make every fault change something a check can observe.
 - **New check**: add a `CheckDef` to `CLOSED_CHECKS` or `OPEN_CHECKS`. To use a real judge, replace `judge()` in `checks.ts` with a model call and keep the rubric from `howto`.
 - **New ratchet**: add a cluster in `ratchet.ts` and a matching entry in `RATCHET_CHECKS` (same id). It shows up in the Lab once it's promoted.
+- **Street life**: car counts, sign words and colours (`SIGNS`), lamp spacing and rain density live in `world.ts`.
 - **Look**: grain/crush/vignette uniforms in `postfx.ts`; bloom strength/threshold in `makePostFX`; palette in the sky shader and `CityScene` lights.
 
 The open evals are simulated (deterministic features + seeded judge noise), so the app runs offline without API keys.

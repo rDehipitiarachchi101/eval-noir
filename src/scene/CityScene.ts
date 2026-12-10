@@ -7,6 +7,7 @@ import { buildCity, buildLandmarks, type CityMaterials, type Landmark } from './
 import { makeBlimp } from './blimp'
 import { makeBeamMaterial } from './beam'
 import { makePostFX } from './postfx'
+import { buildWorld } from './world'
 import { DISTRICTS, type DistrictId } from '../districts'
 
 export type Quality = 'high' | 'low'
@@ -31,7 +32,7 @@ const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2
  * imperative API below, and calls dispose() on unmount.
  *
  * Public API: focus(), setHighlight(), pulse(), setLabel(), setQuality(),
- * setMotion(), setGrain(), setFrameShift(), dispose().
+ * setMotion(), setGrain(), setRain(), setFrameShift(), dispose().
  */
 export class CityScene {
   private bag = new DisposeBag()
@@ -42,6 +43,7 @@ export class CityScene {
   private fx: ReturnType<typeof makePostFX>
   private sky: ReturnType<typeof makeSky>
   private blimp: ReturnType<typeof makeBlimp>
+  private world: ReturnType<typeof buildWorld>
   private landmarks: Landmark[]
   private beacons = new Map<DistrictId, { sprite: THREE.Sprite; shaft: THREE.Mesh; mat: THREE.ShaderMaterial; level: number }>()
   private labels = new Map<DistrictId, HTMLElement>()
@@ -140,20 +142,26 @@ export class CityScene {
         new THREE.MeshStandardMaterial({ color: '#b8925a', metalness: 0.9, roughness: 0.38, envMapIntensity: 0.7, flatShading: true, emissive: '#ffb347', emissiveIntensity: 0.05 }),
       ),
     }
-    this.scene.add(buildCity(this.bag, mats))
+    const city = buildCity(this.bag, mats)
+    this.scene.add(city.group)
     this.landmarks = buildLandmarks(this.bag, mats)
     for (const l of this.landmarks) this.scene.add(l.group)
 
-    // ground with glowing street grid (one texture tile = one 10-unit lot)
+    // rain-slick ground with glowing street grid (one texture tile = one 10-unit lot);
+    // low roughness + metalness lets it pick up the crimson sky like wet asphalt
     const streets = makeStreetTexture(this.bag)
     streets.repeat.set(140, 140)
     streets.offset.set(0.5, 0.5)
     const ground = new THREE.Mesh(
       this.bag.track(new THREE.PlaneGeometry(1400, 1400)),
-      this.bag.track(new THREE.MeshStandardMaterial({ color: '#0c0b0d', roughness: 0.95, emissive: '#ff9a40', emissiveMap: streets, emissiveIntensity: 0.9 })),
+      this.bag.track(new THREE.MeshStandardMaterial({ color: '#0c0b0d', roughness: 0.42, metalness: 0.55, envMapIntensity: 0.9, emissive: '#ff9a40', emissiveMap: streets, emissiveIntensity: 0.9 })),
     )
     ground.rotation.x = -Math.PI / 2
     this.scene.add(ground)
+
+    // ---- street life: traffic, police, lamps, neon, rain -----------------
+    this.world = buildWorld(this.bag, city.lots, { rainDrops: this.quality === 'high' ? 9000 : 4000 })
+    this.scene.add(this.world.group)
 
     // street haze: additive warm layers just above the ground, densest downtown
     const hazeTex = makeRadialTexture(this.bag, 'rgba(255,150,80,1)', 'rgba(255,120,60,0)')
@@ -206,6 +214,8 @@ export class CityScene {
     document.addEventListener('visibilitychange', this.onVisibility)
 
     this.renderer.setAnimationLoop(this.frame)
+    // dev-only handle for poking at the camera from the console
+    if (import.meta.env.DEV) (window as unknown as { __city?: CityScene }).__city = this
   }
 
   /* ------------------------------------------------------------------ API */
@@ -260,6 +270,10 @@ export class CityScene {
 
   setMotion(on: boolean) {
     this.motion = on
+  }
+
+  setRain(on: boolean) {
+    this.world.setRain(on)
   }
 
   setGrain(on: boolean) {
@@ -398,6 +412,7 @@ export class CityScene {
     this.sky.mesh.position.copy(this.camera.position)
     this.sky.uniforms.uTime.value = this.t
     this.blimp.update(this.t)
+    this.world.update(this.t, dt * speed, this.camera)
 
     // landmark glow: focus, closed/open highlight, pulses
     for (const l of this.landmarks) {

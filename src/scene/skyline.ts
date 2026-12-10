@@ -105,7 +105,8 @@ function crown(b: Bucket, kind: Crown, x: number, y: number, z: number, w: numbe
 
 /**
  * One stepped tower. Tiers get narrower as they rise (Art Deco setback rule),
- * often with a brass band at each setback. Returns the top height.
+ * often with a brass band at each setback. Returns the top height and the
+ * base tier's size (used to hang neon signs on facades).
  */
 export function tower(b: Bucket, r: () => number, x: number, z: number, foot: number, height: number, crownKind: Crown, tiersHint?: number) {
   let w = snapW(foot * (0.85 + r() * 0.3))
@@ -115,10 +116,12 @@ export function tower(b: Bucket, r: () => number, x: number, z: number, foot: nu
   const vOff = Math.floor(r() * ATLAS_ROWS)
   let y = 0
   let remaining = height
+  const base = { w, d, h: 0 }
   for (let t = 0; t < tiers; t++) {
     const last = t === tiers - 1
     const h = snapH(last ? remaining : remaining * (0.45 + r() * 0.2))
     windowBox(b.body, w, h, d, x, y, z, uOff, vOff)
+    if (t === 0) base.h = h
     y += h
     remaining -= h
     if (last || remaining < CELL_H * 3) break
@@ -127,7 +130,15 @@ export function tower(b: Bucket, r: () => number, x: number, z: number, foot: nu
     d = snapW(d * (0.66 + r() * 0.16))
   }
   crown(b, crownKind, x, y, z, w, d, r)
-  return y
+  return { top: y, base }
+}
+
+/** A generic city building, as seen by world.ts (neon signs, billboards). */
+export interface Lot {
+  x: number
+  z: number
+  top: number
+  base: { w: number; d: number; h: number }
 }
 
 /** Merge a geometry list into one mesh and release the sources. */
@@ -147,11 +158,14 @@ export interface CityMaterials {
 /**
  * The generic city: a lot grid with taller towers near the centre, minus
  * clearings around each landmark, plus a far ring of low silhouettes for depth.
+ * Lots are 10 units apart and footprints stay under ~8 units, which leaves a
+ * street between every block for the traffic in world.ts.
  */
 export function buildCity(bag: DisposeBag, mats: CityMaterials) {
   const r = rng(1931)
   const buckets = [new Bucket(), new Bucket(), new Bucket()]
   const brass: THREE.BufferGeometry[] = []
+  const lots: Lot[] = []
   const clear = DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: d.id === 'foundry' ? 24 : 20, h: d.height }))
 
   for (let i = -12; i <= 12; i++) {
@@ -174,7 +188,10 @@ export function buildCity(bag: DisposeBag, mats: CityMaterials) {
       const crowns: Crown[] = h > 45 ? ['spire', 'octa', 'fins', 'ziggurat'] : h > 24 ? ['ziggurat', 'flat', 'fins'] : ['flat']
       const c = crowns[Math.floor(r() * crowns.length)]
       const b = buckets[tone]
-      tower(b, r, x + (r() - 0.5) * 1.2, z + (r() - 0.5) * 1.2, 5.4 + r() * 3, h, c)
+      const lx = x + (r() - 0.5) * 0.6
+      const lz = z + (r() - 0.5) * 0.6
+      const t = tower(b, r, lx, lz, 4.2 + r() * 2, h, c)
+      lots.push({ x: lx, z: lz, top: t.top, base: t.base })
       brass.push(...b.brass.splice(0))
     }
   }
@@ -197,7 +214,7 @@ export function buildCity(bag: DisposeBag, mats: CityMaterials) {
   })
   const bm = merged(bag, brass, mats.brass)
   if (bm) group.add(bm)
-  return group
+  return { group, lots }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -277,7 +294,7 @@ export function buildLandmarks(bag: DisposeBag, mats: CityMaterials): Landmark[]
     if (dst.id === 'lab') {
       // LAB EXCHANGE: broad tower, full-height brass corner fins, a fan crown.
       const b = new Bucket()
-      const y = tower(b, r, x, z, 15.4, 70, 'flat', 4)
+      const y = tower(b, r, x, z, 15.4, 70, 'flat', 4).top
       for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         solid(b.brass, new THREE.BoxGeometry(0.4, 40, 0.4), x + sx * 8.2, 20, z + sz * 8.2)
       }
