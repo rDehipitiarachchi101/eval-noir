@@ -39,10 +39,11 @@ src/scene/
   postfx.ts      RenderPass → UnrealBloomPass → OutputPass → custom GrainShader
   sky.ts         crimson gradient dome + sharp cloud-band shader
   skyline.ts     procedural Deco towers (setbacks, crowns), landmarks, geometry merging
-  textures.ts    CanvasTexture window atlas (map + emissiveMap), streets, glows
+  textures.ts    CanvasTexture window atlas, road tile (asphalt, lanes, crossings),
+                 paving, plaza inlay, glows
   blimp.ts       faceted blimp + additive searchlight cone + real SpotLight
-  world.ts       street life: instanced traffic, police cruisers with light bars,
-                 Deco street lamps, neon blade signs, shader-driven rain
+  world.ts       street life: raised sidewalks, Deco landmark plazas, instanced
+                 traffic, police cruisers, street lamps, neon signs, rain
   beam.ts        fake-volumetric additive beam shader
   disposables.ts DisposeBag: every GPU resource is tracked and freed together
 src/eval/

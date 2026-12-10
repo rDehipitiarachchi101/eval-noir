@@ -80,36 +80,199 @@ export function makeWindowAtlas(bag: DisposeBag) {
   return { map, emissiveMap }
 }
 
+/** Road geometry shared with world.ts: half-width of the asphalt either side of a road centre line. */
+export const ROAD_HALF = 1.45
+
 /**
- * Street grid for the ground plane: one tile = one city lot (10 world units).
- * Roads run along the tile edges with sodium-orange kerb lights.
+ * Street tile for the ground plane: one tile = one 10-unit city lot, with the
+ * tile edges on road centre lines (the ground offsets it by half a tile).
+ * Paints asphalt, dashed centre lines, zebra crossings, stop lines, kerbs,
+ * gutters and the odd manhole. Returns a colour map and an emissive map: the
+ * emissive map carries faint markings and a sodium wash along the kerbs, so
+ * the grid still reads from the overview at night.
  */
 export function makeStreetTexture(bag: DisposeBag) {
+  const S = 256
+  const U = S / 10 // px per world unit
+  const R = Math.round(ROAD_HALF * U) // asphalt half-width in px
+  const r = rng(77)
+  const [mc, m] = canvas(S, S)
+  const [ec, e] = canvas(S, S)
+
+  // Draw a rect on both canvases (or one), wrapping across tile edges so roads
+  // centred on the edge join up seamlessly with the neighbouring tile.
+  const wrap = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) g.fillRect(x + dx, y + dy, w, h)
+  }
+
+  // sidewalk concrete (the raised slabs in world.ts sit on top inside the city)
+  m.fillStyle = '#2d2b2b'
+  m.fillRect(0, 0, S, S)
+  e.fillStyle = '#000'
+  e.fillRect(0, 0, S, S)
+
+  // asphalt: both roads, then speckle
+  m.fillStyle = '#0d0d0f'
+  wrap(m, -R, 0, 2 * R, S)
+  wrap(m, 0, -R, S, 2 * R)
+  for (let i = 0; i < 1400; i++) {
+    const x = r() * S
+    const y = r() * S
+    const onRoad = x < R || x > S - R || y < R || y > S - R
+    if (!onRoad) continue
+    m.fillStyle = r() < 0.5 ? '#1c1c20' : '#0b0b0d'
+    m.fillRect(x, y, 1 + r() * 2, 1 + r() * 2)
+  }
+  // a few tar-seam patches
+  m.fillStyle = '#18181b'
+  wrap(m, -R + 6, 90, 18, 30)
+  wrap(m, 150, R - 16, 40, 12)
+
+  // kerb lines (pale concrete edge) and a sodium wash in the gutters
+  m.fillStyle = '#5a5652'
+  for (const k of [-R - 2, R]) {
+    wrap(m, k, R, 2, S - 2 * R)
+    wrap(m, R, k, S - 2 * R, 2)
+  }
+  const gutter = (x0: number, y0: number, w: number, h: number, horiz: boolean, flip: boolean) => {
+    const g = horiz ? e.createLinearGradient(0, y0 + (flip ? h : 0), 0, y0 + (flip ? 0 : h)) : e.createLinearGradient(x0 + (flip ? w : 0), 0, x0 + (flip ? 0 : w), 0)
+    g.addColorStop(0, 'rgba(255,140,60,0.26)')
+    g.addColorStop(1, 'rgba(255,140,60,0)')
+    e.fillStyle = g
+    wrap(e, x0, y0, w, h)
+  }
+  const G = 14
+  gutter(R - G, R, G, S - 2 * R, false, true) // vertical road, right kerb
+  gutter(-R, R, G, S - 2 * R, false, false) // vertical road, left kerb
+  gutter(R, R - G, S - 2 * R, G, true, true)
+  gutter(R, -R, S - 2 * R, G, true, false)
+
+  // markings: [colour map, emissive map]
+  const mark = (x: number, y: number, w: number, h: number, col = '#c9c3b6', glow = 'rgba(255,236,210,0.16)') => {
+    m.fillStyle = col
+    wrap(m, x, y, w, h)
+    e.fillStyle = glow
+    wrap(e, x, y, w, h)
+  }
+  const CW = 30 // zebra crossing depth (px), just outside each intersection
+  const dashFrom = R + CW + 14
+  const dashTo = S - R - CW - 14
+  for (let p = dashFrom; p < dashTo; p += 26) {
+    const len = Math.min(14, dashTo - p)
+    mark(-1, p, 2, len, '#b89a52', 'rgba(255,200,110,0.26)') // centre line, vertical road
+    mark(p, -1, len, 2, '#b89a52', 'rgba(255,200,110,0.26)') // centre line, horizontal road
+  }
+  for (let k = -R + 4; k < R - 4; k += 9) {
+    // zebra stripes on all four approaches
+    mark(k, R + 4, 5, CW - 6)
+    mark(k, S - R - CW + 2, 5, CW - 6)
+    mark(R + 4, k, CW - 6, 5)
+    mark(S - R - CW + 2, k, CW - 6, 5)
+  }
+  // stop lines on the inbound lane of each approach
+  mark(0, R + CW + 2, R - 4, 3)
+  mark(-R + 4, S - R - CW - 5, R - 4, 3)
+  mark(R + CW + 2, -R + 4, 3, R - 4)
+  mark(S - R - CW - 5, 0, 3, R - 4)
+
+  // manholes, steaming faintly in the emissive map
+  for (const [x, y] of [[-R / 2, 150], [70, R / 2]] as const) {
+    m.fillStyle = '#26241f'
+    m.beginPath()
+    m.arc(x < 0 ? x + S : x, y, 7, 0, Math.PI * 2)
+    m.fill()
+    m.strokeStyle = '#3a362e'
+    m.lineWidth = 1.5
+    m.stroke()
+  }
+
+  const make = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = bag.track(new THREE.CanvasTexture(c))
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }
+  return { map: make(mc, true), emissiveMap: make(ec, true) }
+}
+
+/** Square paving for the raised sidewalk slabs: a 7×7 grid of worn flagstones. */
+export function makePavingTexture(bag: DisposeBag) {
   const S = 128
   const [c, g] = canvas(S, S)
-  g.fillStyle = '#000'
-  g.fillRect(0, 0, S, S)
-  // road glow (soft) then lamp dots (sharp)
-  const grad = g.createLinearGradient(0, 0, 18, 0)
-  grad.addColorStop(0, 'rgba(255,140,50,0.55)')
-  grad.addColorStop(1, 'rgba(255,140,50,0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, 18, S)
-  const grad2 = g.createLinearGradient(0, 0, 0, 18)
-  grad2.addColorStop(0, 'rgba(255,140,50,0.55)')
-  grad2.addColorStop(1, 'rgba(255,140,50,0)')
-  g.fillStyle = grad2
-  g.fillRect(0, 0, S, 18)
-  g.fillStyle = '#ffd08a'
-  for (let i = 0; i < S; i += 16) {
-    g.fillRect(2, i, 2, 2)
-    g.fillRect(i, 2, 2, 2)
+  const r = rng(91)
+  const n = 7
+  const cell = S / n
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = 62 + Math.floor(r() * 14)
+      g.fillStyle = `rgb(${v},${v - 3},${v - 5})`
+      g.fillRect(i * cell, j * cell, cell, cell)
+    }
+  }
+  g.strokeStyle = '#1b1a19'
+  g.lineWidth = 1.2
+  for (let i = 0; i <= n; i++) {
+    g.beginPath()
+    g.moveTo(i * cell, 0)
+    g.lineTo(i * cell, S)
+    g.moveTo(0, i * cell)
+    g.lineTo(S, i * cell)
+    g.stroke()
   }
   const t = bag.track(new THREE.CanvasTexture(c))
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   return t
+}
+
+/**
+ * Deco plaza paving for the landmark squares: dark stone in concentric rings
+ * and sunburst rays, with brass inlay rings (painted into an emissive map).
+ */
+export function makePlazaTexture(bag: DisposeBag) {
+  const S = 512
+  const [mc, m] = canvas(S, S)
+  const [ec, e] = canvas(S, S)
+  const c = S / 2
+  m.fillStyle = '#272523'
+  m.fillRect(0, 0, S, S)
+  e.fillStyle = '#000'
+  e.fillRect(0, 0, S, S)
+  // alternating stone rings
+  for (let k = 12; k > 0; k--) {
+    m.fillStyle = k % 2 ? '#2e2b28' : '#22201e'
+    m.beginPath()
+    m.arc(c, c, (k / 12) * c, 0, Math.PI * 2)
+    m.fill()
+  }
+  // sunburst rays
+  m.strokeStyle = '#191817'
+  m.lineWidth = 2
+  for (let k = 0; k < 32; k++) {
+    const a = (k / 32) * Math.PI * 2
+    m.beginPath()
+    m.moveTo(c + Math.cos(a) * c * 0.2, c + Math.sin(a) * c * 0.2)
+    m.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c)
+    m.stroke()
+  }
+  // brass inlay rings
+  for (const [rad, w] of [[0.97, 5], [0.62, 3], [0.2, 3]] as const) {
+    for (const [g, col] of [[m, '#8a6a3a'], [e, 'rgba(255,190,110,0.5)']] as const) {
+      g.strokeStyle = col
+      g.lineWidth = w
+      g.beginPath()
+      g.arc(c, c, rad * c, 0, Math.PI * 2)
+      g.stroke()
+    }
+  }
+  const make = (cv: HTMLCanvasElement) => {
+    const t = bag.track(new THREE.CanvasTexture(cv))
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }
+  return { map: make(mc), emissiveMap: make(ec) }
 }
 
 /** Soft radial dot, used for beacons and the warm street-haze layer. */

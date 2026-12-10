@@ -188,9 +188,13 @@ export function buildCity(bag: DisposeBag, mats: CityMaterials) {
       const crowns: Crown[] = h > 45 ? ['spire', 'octa', 'fins', 'ziggurat'] : h > 24 ? ['ziggurat', 'flat', 'fins'] : ['flat']
       const c = crowns[Math.floor(r() * crowns.length)]
       const b = buckets[tone]
-      const lx = x + (r() - 0.5) * 0.6
-      const lz = z + (r() - 0.5) * 0.6
-      const t = tower(b, r, lx, lz, 4.2 + r() * 2, h, c)
+      // Footprints top out at 5 bays (5.5 units), centred on the lot, so every
+      // block keeps a 2.9-unit road and a sidewalk (see world.ts / makeStreetTexture).
+      const lx = x
+      const lz = z
+      r()
+      r()
+      const t = tower(b, r, lx, lz, 3.6 + r() * 1.4, h, c)
       lots.push({ x: lx, z: lz, top: t.top, base: t.base })
       brass.push(...b.brass.splice(0))
     }

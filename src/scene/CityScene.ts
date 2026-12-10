@@ -139,7 +139,7 @@ export class CityScene {
     const mats: CityMaterials = {
       body: [bodyMat('#36405a'), bodyMat('#262a33'), bodyMat('#16181d')],
       brass: this.bag.track(
-        new THREE.MeshStandardMaterial({ color: '#b8925a', metalness: 0.9, roughness: 0.38, envMapIntensity: 0.7, flatShading: true, emissive: '#ffb347', emissiveIntensity: 0.05 }),
+        new THREE.MeshStandardMaterial({ color: '#b8925a', metalness: 0.9, roughness: 0.4, envMapIntensity: 0.7, flatShading: true, emissive: '#ffb347', emissiveIntensity: 0.05 }),
       ),
     }
     const city = buildCity(this.bag, mats)
@@ -147,14 +147,28 @@ export class CityScene {
     this.landmarks = buildLandmarks(this.bag, mats)
     for (const l of this.landmarks) this.scene.add(l.group)
 
-    // rain-slick ground with glowing street grid (one texture tile = one 10-unit lot);
-    // low roughness + metalness lets it pick up the crimson sky like wet asphalt
+    // Rain-slick streets: asphalt, markings and kerbs (one texture tile = one
+    // 10-unit lot, tile edges on road centre lines). Low roughness + metalness
+    // lets the wet ground pick up the crimson sky; the emissive map keeps a
+    // faint sodium wash in the gutters so the grid reads from the overview.
     const streets = makeStreetTexture(this.bag)
-    streets.repeat.set(140, 140)
-    streets.offset.set(0.5, 0.5)
+    for (const t of [streets.map, streets.emissiveMap]) {
+      t.repeat.set(140, 140)
+      t.offset.set(0.5, 0.5)
+    }
     const ground = new THREE.Mesh(
       this.bag.track(new THREE.PlaneGeometry(1400, 1400)),
-      this.bag.track(new THREE.MeshStandardMaterial({ color: '#0c0b0d', roughness: 0.42, metalness: 0.55, envMapIntensity: 0.9, emissive: '#ff9a40', emissiveMap: streets, emissiveIntensity: 0.9 })),
+      this.bag.track(
+        new THREE.MeshStandardMaterial({
+          map: streets.map,
+          roughness: 0.4,
+          metalness: 0.5,
+          envMapIntensity: 0.5,
+          emissive: '#ffffff',
+          emissiveMap: streets.emissiveMap,
+          emissiveIntensity: 1,
+        }),
+      ),
     )
     ground.rotation.x = -Math.PI / 2
     this.scene.add(ground)

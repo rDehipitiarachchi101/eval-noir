@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { DisposeBag } from './disposables'
 import { rng } from './disposables'
-import { makeRadialTexture } from './textures'
+import { makeRadialTexture, makePavingTexture, makePlazaTexture, ROAD_HALF } from './textures'
 import type { Lot } from './skyline'
 import { DISTRICTS } from '../districts'
 
@@ -16,11 +16,13 @@ import { DISTRICTS } from '../districts'
  */
 
 const ROAD_R = 112 // traffic stays inside the dense city disc
-const LANE = 0.75 // offset of each lane from the road centre line
+const LANE = 0.7 // offset of each lane from the road centre line (asphalt is ±ROAD_HALF)
+const KERB = 0.14 // sidewalk slab height
+const PLAZA_Y = 0.18 // landmark plaza height
 const CAR = { len: 1.9, wid: 0.82 }
 
-/** Keep traffic out of the landmark plazas. */
-const PLAZAS = DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: (d.id === 'foundry' ? 24 : 20) - 3 }))
+/** Landmark plazas: raised Deco squares where the lot grid was cleared. Traffic stops at the kerb. */
+const PLAZAS = DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: (d.id === 'foundry' ? 24 : 20) - 1.5 }))
 const inPlaza = (x: number, z: number) => PLAZAS.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r)
 
 interface Car {
@@ -228,6 +230,46 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
     group.add(m)
   }
 
+  /* ------------------------------------------------- sidewalks and plazas */
+  // One raised flagstone slab per city block, inset to the kerb line, so the
+  // roads between them read as real streets with a step up to the pavement.
+  const blockSize = 10 - 2 * ROAD_HALF
+  const slabGeo = bag.track(new THREE.BoxGeometry(blockSize, KERB, blockSize).translate(0, KERB / 2, 0))
+  const paving = makePavingTexture(bag)
+  const slabMat = bag.track(new THREE.MeshStandardMaterial({ map: paving, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.5 }))
+  const blocks: THREE.Vector2[] = []
+  for (let i = -13; i <= 13; i++) {
+    for (let j = -13; j <= 13; j++) {
+      const x = i * 10
+      const z = j * 10
+      // the plaza covers any block it touches, so skip those
+      if (x * x + z * z > 130 * 130 || PLAZAS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 5)) continue
+      blocks.push(new THREE.Vector2(x, z))
+    }
+  }
+  const blockKeys = new Set(blocks.map((b) => `${b.x / 10},${b.y / 10}`))
+  const slabs = new THREE.InstancedMesh(slabGeo, slabMat, blocks.length)
+  blocks.forEach((b, i) => {
+    dummy.position.set(b.x, 0, b.y)
+    dummy.updateMatrix()
+    slabs.setMatrixAt(i, dummy.matrix)
+  })
+  group.add(slabs)
+
+  const plazaTex = makePlazaTexture(bag)
+  const plazaMat = bag.track(
+    new THREE.MeshStandardMaterial({ map: plazaTex.map, emissive: '#ffffff', emissiveMap: plazaTex.emissiveMap, emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.4 }),
+  )
+  const kerbMat = bag.track(new THREE.MeshStandardMaterial({ color: '#4a4640', roughness: 0.6, flatShading: true }))
+  for (const p of PLAZAS) {
+    // octagonal stone square with a pale kerb ring; top face carries the Deco paving
+    const top = new THREE.Mesh(bag.track(new THREE.CircleGeometry(p.r, 8).rotateX(-Math.PI / 2).rotateY(Math.PI / 8)), plazaMat)
+    top.position.set(p.x, PLAZA_Y, p.z)
+    const kerb = new THREE.Mesh(bag.track(new THREE.CylinderGeometry(p.r, p.r + 0.15, PLAZA_Y, 8, 1, true).rotateY(Math.PI / 8)), kerbMat)
+    kerb.position.set(p.x, PLAZA_Y / 2, p.z)
+    group.add(top, kerb)
+  }
+
   /* ---------------------------------------------------------- street lamps */
   // Deco lamp posts on alternate corners: a thin post and a stepped lantern.
   const lampPos: THREE.Vector2[] = []
@@ -238,7 +280,8 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
       if (x * x + z * z > ROAD_R * ROAD_R || (i + j) % 2 !== 0) continue
       const px = x + 1.75
       const pz = z + 1.75
-      if (inPlaza(px, pz)) continue
+      // only on blocks that have a sidewalk slab (the lamp stands on its corner)
+      if (!blockKeys.has(`${Math.round(px / 10)},${Math.round(pz / 10)}`)) continue
       lampPos.push(new THREE.Vector2(px, pz))
     }
   }
@@ -250,7 +293,7 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
   const headMat = bag.track(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.9, 1.5), toneMapped: false }))
   const posts = new THREE.InstancedMesh(postGeo, postMat, lampPos.length)
   const heads = new THREE.InstancedMesh(headGeo, headMat, lampPos.length)
-  const lampPoolGeo = bag.track(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(0, 0.05, 0))
+  const lampPoolGeo = bag.track(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(0, KERB + 0.02, 0))
   const lampPoolMat = bag.track(
     new THREE.MeshBasicMaterial({ map: glowTex, color: '#ff9a50', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }),
   )
@@ -365,21 +408,21 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
   /* ---------------------------------------------------------------- update */
   const fwd = new THREE.Vector3()
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0)
-  const placeCar = (i: number, x: number, z: number, rot: number, show: boolean) => {
+  const placeCar = (i: number, x: number, z: number, rot: number, show: boolean, y = 0) => {
     if (!show) {
       bodies.setMatrixAt(i, hidden)
       lights.setMatrixAt(i, hidden)
       if (i < cars.length) pools.setMatrixAt(i, hidden)
       return
     }
-    dummy.position.set(x, 0, z)
+    dummy.position.set(x, y, z)
     dummy.rotation.set(0, rot, 0)
     dummy.updateMatrix()
     bodies.setMatrixAt(i, dummy.matrix)
     lights.setMatrixAt(i, dummy.matrix)
     if (i < cars.length) pools.setMatrixAt(i, dummy.matrix)
   }
-  const placeBar = (k: number, x: number, z: number, rot: number, t: number, show: boolean) => {
+  const placeBar = (k: number, x: number, z: number, rot: number, t: number, show: boolean, y = 0) => {
     const f = flares[k]
     if (!show) {
       redBars.setMatrixAt(k, hidden)
@@ -395,7 +438,7 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
     fwd.set(Math.cos(rot), 0, -Math.sin(rot)) // local +X after rotation about Y
     const side = new THREE.Vector3(-fwd.z, 0, fwd.x)
     for (const [mesh, s, on, spr] of [[redBars, 1, redOn, f.red], [blueBars, -1, blueOn, f.blue]] as const) {
-      dummy.position.set(x - fwd.x * 0.2 + side.x * s * 0.14, 0.86, z - fwd.z * 0.2 + side.z * s * 0.14)
+      dummy.position.set(x - fwd.x * 0.2 + side.x * s * 0.14, 0.86 + y, z - fwd.z * 0.2 + side.z * s * 0.14)
       dummy.rotation.set(0, rot, 0)
       dummy.scale.setScalar(on ? 1 : 0.55)
       dummy.updateMatrix()
@@ -424,8 +467,8 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
       if (car.police >= 0) placeBar(car.police, x, z, rot, t, show)
     })
     parked.forEach((p, k) => {
-      placeCar(cars.length + k, p.x, p.z, p.rot, true)
-      placeBar(policeCount + k, p.x, p.z, p.rot, t + 0.5 * k, true)
+      placeCar(cars.length + k, p.x, p.z, p.rot, true, PLAZA_Y)
+      placeBar(policeCount + k, p.x, p.z, p.rot, t + 0.5 * k, true, PLAZA_Y)
     })
     for (const m of [bodies, lights, pools, redBars, blueBars]) m.instanceMatrix.needsUpdate = true
 
