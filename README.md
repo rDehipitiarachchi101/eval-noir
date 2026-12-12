@@ -44,6 +44,8 @@ src/scene/
   blimp.ts       faceted blimp + additive searchlight cone + real SpotLight
   world.ts       street life: raised sidewalks, Deco landmark plazas, instanced
                  traffic, police cruisers, street lamps, neon signs, rain
+  details.ts     fire escapes, rooftop water towers, awnings over lit shopfronts,
+                 manholes with shader-animated steam
   beam.ts        fake-volumetric additive beam shader
   disposables.ts DisposeBag: every GPU resource is tracked and freed together
 src/eval/

@@ -22,8 +22,8 @@ const PLAZA_Y = 0.18 // landmark plaza height
 const CAR = { len: 1.9, wid: 0.82 }
 
 /** Landmark plazas: raised Deco squares where the lot grid was cleared. Traffic stops at the kerb. */
-const PLAZAS = DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: (d.id === 'foundry' ? 24 : 20) - 1.5 }))
-const inPlaza = (x: number, z: number) => PLAZAS.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r)
+export const PLAZAS = DISTRICTS.map((d) => ({ x: d.x, z: d.z, r: (d.id === 'foundry' ? 24 : 20) - 1.5 }))
+export const inPlaza = (x: number, z: number) => PLAZAS.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r)
 
 interface Car {
   axis: 'x' | 'z' // the axis the car drives along

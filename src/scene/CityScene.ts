@@ -8,6 +8,7 @@ import { makeBlimp } from './blimp'
 import { makeBeamMaterial } from './beam'
 import { makePostFX } from './postfx'
 import { buildWorld } from './world'
+import { buildDetails } from './details'
 import { DISTRICTS, type DistrictId } from '../districts'
 
 export type Quality = 'high' | 'low'
@@ -44,6 +45,7 @@ export class CityScene {
   private sky: ReturnType<typeof makeSky>
   private blimp: ReturnType<typeof makeBlimp>
   private world: ReturnType<typeof buildWorld>
+  private details: ReturnType<typeof buildDetails>
   private mist: { tex: THREE.Texture; vx: number; vz: number; mat: THREE.MeshBasicMaterial; base: number }[] = []
   private landmarks: Landmark[]
   private beacons = new Map<DistrictId, { sprite: THREE.Sprite; shaft: THREE.Mesh; mat: THREE.ShaderMaterial; level: number }>()
@@ -177,6 +179,9 @@ export class CityScene {
     // ---- street life: traffic, police, lamps, neon, rain -----------------
     this.world = buildWorld(this.bag, city.lots, { rainDrops: this.quality === 'high' ? 9000 : 4000 })
     this.scene.add(this.world.group)
+    // fire escapes, water towers, awnings, steaming manholes
+    this.details = buildDetails(this.bag, city.lots)
+    this.scene.add(this.details.group)
 
     // street haze: additive warm layers just above the ground, densest downtown
     const hazeTex = makeRadialTexture(this.bag, 'rgba(255,150,80,1)', 'rgba(255,120,60,0)')
@@ -448,6 +453,7 @@ export class CityScene {
     this.sky.uniforms.uTime.value = this.t
     this.blimp.update(this.t)
     this.world.update(this.t, dt * speed, this.camera)
+    this.details.update(this.t, this.camera, this.size.h * this.renderer.getPixelRatio())
     for (const m of this.mist) {
       m.tex.offset.set(this.t * m.vx, this.t * m.vz)
       // slow breathing so the banks thicken and thin
