@@ -46,6 +46,8 @@ src/scene/
                  traffic, police cruisers, street lamps, neon signs, rain
   details.ts     fire escapes, rooftop water towers, awnings over lit shopfronts,
                  manholes with shader-animated steam
+  people.ts      pedestrians in coats and fedoras walking the sidewalks; umbrellas
+                 open while it rains
   beam.ts        fake-volumetric additive beam shader
   disposables.ts DisposeBag: every GPU resource is tracked and freed together
 src/eval/
