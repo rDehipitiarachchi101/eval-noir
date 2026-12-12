@@ -275,6 +275,58 @@ export function makePlazaTexture(bag: DisposeBag) {
   return { map: make(mc), emissiveMap: make(ec) }
 }
 
+/**
+ * Tileable fbm cloud for the drifting ground mist: value noise on a wrapped
+ * lattice, four octaves, density painted as greyscale.
+ */
+export function makeMistTexture(bag: DisposeBag) {
+  const S = 256
+  const [c, g] = canvas(S, S)
+  const r = rng(404)
+  const octave = (cells: number) => {
+    const grid = Array.from({ length: cells * cells }, () => r())
+    const at = (i: number, j: number) => grid[((j + cells) % cells) * cells + ((i + cells) % cells)]
+    return (x: number, y: number) => {
+      const fx = (x / S) * cells
+      const fy = (y / S) * cells
+      const i = Math.floor(fx)
+      const j = Math.floor(fy)
+      const u = fx - i
+      const v = fy - j
+      const su = u * u * (3 - 2 * u)
+      const sv = v * v * (3 - 2 * v)
+      const top = at(i, j) * (1 - su) + at(i + 1, j) * su
+      const bot = at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su
+      return top * (1 - sv) + bot * sv
+    }
+  }
+  const octs = [octave(4), octave(8), octave(16), octave(32)]
+  const img = g.createImageData(S, S)
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let n = 0
+      let amp = 0.55
+      for (const o of octs) {
+        n += o(x, y) * amp
+        amp *= 0.5
+      }
+      // carve it into wisps: clear gaps between soft banks
+      const a = Math.max(0, Math.min(1, (n - 0.42) * 2.6))
+      const k = (y * S + x) * 4
+      // used as an alphaMap, which samples the green channel: store density in RGB
+      const v = Math.round(a * a * 255)
+      img.data[k] = v
+      img.data[k + 1] = v
+      img.data[k + 2] = v
+      img.data[k + 3] = 255
+    }
+  }
+  g.putImageData(img, 0, 0)
+  const t = bag.track(new THREE.CanvasTexture(c))
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
 /** Soft radial dot, used for beacons and the warm street-haze layer. */
 export function makeRadialTexture(bag: DisposeBag, inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
   const S = 128

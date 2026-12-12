@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DisposeBag } from './disposables'
-import { makeWindowAtlas, makeStreetTexture, makeRadialTexture } from './textures'
+import { makeWindowAtlas, makeStreetTexture, makeRadialTexture, makeMistTexture } from './textures'
 import { makeSky } from './sky'
 import { buildCity, buildLandmarks, type CityMaterials, type Landmark } from './skyline'
 import { makeBlimp } from './blimp'
@@ -44,6 +44,7 @@ export class CityScene {
   private sky: ReturnType<typeof makeSky>
   private blimp: ReturnType<typeof makeBlimp>
   private world: ReturnType<typeof buildWorld>
+  private mist: { tex: THREE.Texture; vx: number; vz: number; mat: THREE.MeshBasicMaterial; base: number }[] = []
   private landmarks: Landmark[]
   private beacons = new Map<DistrictId, { sprite: THREE.Sprite; shaft: THREE.Mesh; mat: THREE.ShaderMaterial; level: number }>()
   private labels = new Map<DistrictId, HTMLElement>()
@@ -100,7 +101,7 @@ export class CityScene {
     this.controls.target.copy(o.target)
 
     // ---- atmosphere -----------------------------------------------------
-    this.scene.fog = new THREE.FogExp2('#3a1512', 0.0052) // warm street-level haze
+    this.scene.fog = new THREE.FogExp2('#3a1512', 0.0062) // warm street-level haze
     this.sky = makeSky(this.bag)
     this.scene.add(this.sky.mesh)
     this.scene.add(new THREE.HemisphereLight('#ff5a46', '#0a0507', 0.55))
@@ -187,6 +188,26 @@ export class CityScene {
       haze.rotation.x = -Math.PI / 2
       haze.position.y = y
       this.scene.add(haze)
+    }
+
+    // ground mist: three sheets of tileable fbm cloud just above street level,
+    // each drifting a different way so the wisps shear past one another
+    const mistSrc = makeMistTexture(this.bag)
+    const mistGeo = this.bag.track(new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2))
+    for (const [y, rep, op, vx, vz, col] of [
+      [1.2, 9, 0.5, 0.006, 0.002, '#b9a29c'],
+      [3.4, 6, 0.36, -0.004, 0.003, '#a8908a'],
+      [7.5, 4, 0.2, 0.003, -0.002, '#987c74'],
+    ] as const) {
+      const tex = this.bag.track(mistSrc.clone())
+      tex.needsUpdate = true
+      tex.repeat.set(rep, rep)
+      const mat = this.bag.track(new THREE.MeshBasicMaterial({ color: col, alphaMap: tex, transparent: true, opacity: op, depthWrite: false }))
+      const sheet = new THREE.Mesh(mistGeo, mat)
+      sheet.position.y = y
+      sheet.renderOrder = 1 // after opaque geometry, before the additive glows
+      this.scene.add(sheet)
+      this.mist.push({ tex, vx, vz, mat, base: op })
     }
 
     // ---- district beacons + light shafts --------------------------------
@@ -427,6 +448,11 @@ export class CityScene {
     this.sky.uniforms.uTime.value = this.t
     this.blimp.update(this.t)
     this.world.update(this.t, dt * speed, this.camera)
+    for (const m of this.mist) {
+      m.tex.offset.set(this.t * m.vx, this.t * m.vz)
+      // slow breathing so the banks thicken and thin
+      m.mat.opacity = m.base * (0.85 + 0.15 * Math.sin(this.t * 0.21 + m.vx * 400))
+    }
 
     // landmark glow: focus, closed/open highlight, pulses
     for (const l of this.landmarks) {
