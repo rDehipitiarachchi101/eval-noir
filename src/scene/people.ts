@@ -156,5 +156,5 @@ export function buildPeople(bag: DisposeBag, lots: Lot[]) {
   }
 
   update(0, 0)
-  return { group, update, setRain, count: walkers.length }
+  return { group, update, setRain, glossy: [canMat], count: walkers.length }
 }

@@ -34,7 +34,7 @@ const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2
  * imperative API below, and calls dispose() on unmount.
  *
  * Public API: focus(), setHighlight(), pulse(), setLabel(), setQuality(),
- * setMotion(), setGrain(), setRain(), setFrameShift(), dispose().
+ * setMotion(), setGrain(), setRain(), setReflections(), setGlare(), setFrameShift(), dispose().
  */
 export class CityScene {
   private bag = new DisposeBag()
@@ -48,6 +48,8 @@ export class CityScene {
   private world: ReturnType<typeof buildWorld>
   private details: ReturnType<typeof buildDetails>
   private people: ReturnType<typeof buildPeople>
+  // Wet-look materials and their original finish, so Reflections can be switched off and back.
+  private glossy: { mat: THREE.MeshStandardMaterial; wet: { roughness: number; metalness: number; envMapIntensity: number } }[] = []
   private mist: { tex: THREE.Texture; vx: number; vz: number; mat: THREE.MeshBasicMaterial; base: number }[] = []
   private landmarks: Landmark[]
   private beacons = new Map<DistrictId, { sprite: THREE.Sprite; shaft: THREE.Mesh; mat: THREE.ShaderMaterial; level: number }>()
@@ -177,6 +179,7 @@ export class CityScene {
     )
     ground.rotation.x = -Math.PI / 2
     this.scene.add(ground)
+    const groundMat = ground.material as THREE.MeshStandardMaterial
 
     // ---- street life: traffic, police, lamps, neon, rain -----------------
     this.world = buildWorld(this.bag, city.lots, { rainDrops: this.quality === 'high' ? 9000 : 4000 })
@@ -187,6 +190,9 @@ export class CityScene {
     // pedestrians in coats and fedoras, most under umbrellas
     this.people = buildPeople(this.bag, city.lots)
     this.scene.add(this.people.group)
+    for (const mat of [groundMat, ...this.world.glossy, ...this.people.glossy]) {
+      this.glossy.push({ mat, wet: { roughness: mat.roughness, metalness: mat.metalness, envMapIntensity: mat.envMapIntensity } })
+    }
 
     // street haze: additive warm layers just above the ground, densest downtown
     const hazeTex = makeRadialTexture(this.bag, 'rgba(255,150,80,1)', 'rgba(255,120,60,0)')
@@ -324,6 +330,23 @@ export class CityScene {
 
   setGrain(on: boolean) {
     this.fx.grain.enabled = on
+  }
+
+  /**
+   * Reflections off: wet streets, car paint, plazas and umbrellas go matte
+   * (rough, non-metallic, no environment reflection). On restores the wet look.
+   */
+  setReflections(on: boolean) {
+    for (const g of this.glossy) {
+      g.mat.roughness = on ? g.wet.roughness : 0.92
+      g.mat.metalness = on ? g.wet.metalness : 0.05
+      g.mat.envMapIntensity = on ? g.wet.envMapIntensity : 0.2
+    }
+  }
+
+  /** Glare off: drop the bloom pass, so lamps, neon and headlights stop haloing. */
+  setGlare(on: boolean) {
+    this.fx.bloom.enabled = on
   }
 
   /** When the side panel covers the right of the screen, frame landmarks left of centre. */

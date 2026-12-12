@@ -23,6 +23,14 @@ function store(key: string, v: string) {
   }
 }
 
+function load(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
   const [district, setDistrict] = useState<DistrictId | null>(fromHash)
   const [panelOpen, setPanelOpen] = useState(true)
@@ -37,13 +45,16 @@ export default function App() {
   const [motion, setMotion] = useState(true)
   const [grain, setGrain] = useState(true)
   const [rain, setRain] = useState(true)
+  // comfort settings, remembered between visits
+  const [reflections, setReflections] = useState(() => load('evalnoir.reflections') !== 'off')
+  const [glare, setGlare] = useState(() => load('evalnoir.glare') !== 'off')
   const [sim, setSim] = useState<SimState>(initialSim)
   const [wide, setWide] = useState(() => window.innerWidth > 900)
   const scene = useRef<CityScene | null>(null)
   const labels = useRef(new Map<DistrictId, HTMLElement>())
   // latest display settings, applied when the scene (re)mounts
-  const settings = useRef({ motion, grain, rain, shift: panelOpen && !uiHidden && wide })
-  settings.current = { motion, grain, rain, shift: panelOpen && !uiHidden && wide }
+  const settings = useRef({ motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide })
+  settings.current = { motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide }
 
   const go = useCallback((id: DistrictId | null) => {
     setDistrict(id)
@@ -59,6 +70,8 @@ export default function App() {
       s.setMotion(settings.current.motion)
       s.setGrain(settings.current.grain)
       s.setRain(settings.current.rain)
+      s.setReflections(settings.current.reflections)
+      s.setGlare(settings.current.glare)
       s.setFrameShift(settings.current.shift)
       s.focus(fromHash(), true)
     },
@@ -90,6 +103,14 @@ export default function App() {
   useEffect(() => scene.current?.setMotion(motion), [motion])
   useEffect(() => scene.current?.setGrain(grain), [grain])
   useEffect(() => scene.current?.setRain(rain), [rain])
+  useEffect(() => {
+    scene.current?.setReflections(reflections)
+    store('evalnoir.reflections', reflections ? 'on' : 'off')
+  }, [reflections])
+  useEffect(() => {
+    scene.current?.setGlare(glare)
+    store('evalnoir.glare', glare ? 'on' : 'off')
+  }, [glare])
 
   // global keys: 0–4 districts, H hide UI, Esc collapse panel
   useEffect(() => {
@@ -153,6 +174,12 @@ export default function App() {
           </button>
           <button type="button" aria-pressed={rain} onClick={() => setRain(!rain)}>
             Rain
+          </button>
+          <button type="button" aria-pressed={reflections} onClick={() => setReflections(!reflections)} title="Wet-street and glossy reflections">
+            Reflections
+          </button>
+          <button type="button" aria-pressed={glare} onClick={() => setGlare(!glare)} title="Bloom halo around lights and neon">
+            Glare
           </button>
           <button type="button" aria-pressed={motion} onClick={() => setMotion(!motion)}>
             Motion

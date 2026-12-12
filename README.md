@@ -31,6 +31,14 @@ Progress is saved in localStorage.
 
 Keys: `1`–`5` districts, `0` overview, `H` hide UI, `Esc` collapse panel. In the Tribunal, `C` / `O` / `B` answer and `N` goes to the next case.
 
+## Display settings
+
+The top bar has toggles for **quality** (pixel ratio and MSAA), **grain**, **rain**
+(umbrellas close when it stops), **reflections** (wet streets and glossy cars, plazas
+and umbrellas go matte), **glare** (the bloom halo around lights and neon) and
+**motion**. Quality, reflections and glare are remembered in `localStorage`.
+`prefers-reduced-motion` slows the city down automatically.
+
 ## Code map
 
 ```

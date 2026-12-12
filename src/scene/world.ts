@@ -488,5 +488,8 @@ export function buildWorld(bag: DisposeBag, lots: Lot[], opts: WorldOptions) {
     rain.visible = on
   }
 
-  return { group, update, setRain, counts: { cars: total, lamps: lampPos.length, signs: signCount, police: allPolice } }
+  // materials with a wet/glossy finish, for the Reflections toggle in CityScene
+  const glossy = [bodyMat, plazaMat]
+
+  return { group, update, setRain, glossy, counts: { cars: total, lamps: lampPos.length, signs: signCount, police: allPolice } }
 }
