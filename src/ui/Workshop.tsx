@@ -628,7 +628,7 @@ function StepRun({ st, up }: StepProps) {
   return (
     <Section title="5 · Run the suite & triage">
       <p className="small">
-        Your two graders, the built-in schema and budget checks, and your calibrated judge now run over <b>{runs.length} real agent runs</b>, {totalBad} of
+        Your two graders, the built-in schema and budget checks, and your calibrated judge now run over <b>{runs.length} simulated agent runs</b>, {totalBad} of
         which are broken. Read the report, then decide what to do about each failure cluster.
       </p>
       <button type="button" className="primary" onClick={go} disabled={busy}>
