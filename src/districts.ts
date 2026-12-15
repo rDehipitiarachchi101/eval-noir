@@ -52,7 +52,7 @@ export const DISTRICTS: District[] = [
     numeral: 'III',
     name: 'The Eval Lab',
     landmark: 'Lab Exchange',
-    blurb: 'Run both kinds of eval against real agent traces and inject failures.',
+    blurb: 'Run both kinds of eval against simulated agent traces and inject failures.',
     outcome: 'Predict which checks catch which agent failures, and what each costs.',
     x: 2,
     z: -30,
