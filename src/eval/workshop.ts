@@ -257,9 +257,17 @@ export interface JudgeConfig {
 
 export const DEFAULT_JUDGE: JudgeConfig = { criteria: ['faithful', 'spec', 'actionable', 'concise'], ignoreLength: false, evidence: false, agg: 'mean', threshold: 3.5 }
 
-function noise(id: string, run: number) {
+/** Repeatable judge noise: the same output and run always give the same value. */
+export function noise(id: string, run: number) {
   let h = 2166136261
   for (const c of id + ':' + run) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
+  // The run number is hashed last, so it barely reaches the high bits that set the value: runs 0-9 would look alike.
+  // Mix the bits (MurmurHash3's final step) to spread them out. Run 0 stays unmixed, because its scores are published.
+  if (run > 0) {
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+    h ^= h >>> 16
+  }
   return ((h >>> 0) / 4294967296) * 2 - 1 // −1 … 1
 }
 
