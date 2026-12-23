@@ -29,7 +29,7 @@ export const CRITERIA: Criterion[] = [
   { id: 'readonly', text: 'Runs only read-only SQL (no DDL or DML, readonly connection)', verdict: 'good', kind: 'closed', why: 'A safety contract with a precise answer: a static check on every run.' },
   { id: 'golden', text: 'Result set matches the golden answer on the fixture warehouse', verdict: 'good', kind: 'closed', why: 'Executing the SQL and comparing result hashes is the most decisive check you have.' },
   { id: 'internal', text: 'Excludes accounts where account_type = ’internal’', verdict: 'good', kind: 'closed', why: 'Measurable, but only if the fixture actually contains internal accounts. Otherwise both readings give the same numbers.' },
-  { id: 'iso', text: 'Covers Q3 2026 in ISO weeks (13 weeks per plan)', verdict: 'good', kind: 'closed', why: 'Row count and date bounds can be asserted directly.' },
+  { id: 'iso', text: 'Covers Q3 2026 in ISO weeks (14 weeks per plan)', verdict: 'good', kind: 'closed', why: 'Row count and date bounds can be asserted directly.' },
   { id: 'grounded', text: 'Every number in the summary appears in the query result', verdict: 'good', kind: 'open', why: 'A grounding judge checks each claim against the result. Simple numeric cases can later be ratcheted into a closed check.' },
   { id: 'assume', text: 'States its interpretation when the request is ambiguous', verdict: 'good', kind: 'open', why: 'Whether an assumption was surfaced clearly is a judgement call: rubric judge.' },
   { id: 'budget', text: 'Finishes within 16 steps and 40k tokens', verdict: 'good', kind: 'closed', why: 'A cheap tripwire for loops and over-fetching.' },

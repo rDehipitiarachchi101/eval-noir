@@ -244,7 +244,7 @@ export const sqlAgent: Scenario = {
   knownIdentifiers: ['accounts', 'sessions', 'account_type', 'plan', 'started_at', 'is_test', 'account_id', 'device', 'created_at', 'id'],
   identPattern: /`([a-z_]+)`/g,
   faultStory: {
-    none: 'Clean run: the agent uses account_type <> ’internal’ and ISO weeks of Q3.',
+    none: 'Clean run: the agent uses account_type <> ’internal’ and ISO weeks of Q3. The quarter starts and ends mid-week, so the first and last weeks are partial.',
     schemaBreak: 'A prompt edit made the model send {sql, readonly:"true"}. The old driver coerced it; the typed tool gateway will reject it.',
     ambiguousSpec: 'The agent filters on sessions.is_test instead of account_type. The golden check still passes because the fixture DB has no internal accounts, but production numbers will include staff.',
     loop: 'The agent describes 20 tables one by one and runs SELECT * without LIMIT, three times.',
@@ -263,21 +263,21 @@ export const sqlAgent: Scenario = {
       step('observe', 'sessions(account_id, started_at, is_test, device)', 300, 20),
       step('plan', '“Internal test accounts” → account_type = ’internal’. Q3 = Jul–Sep 2026.', 700, 1200),
       tool('run_sql', { query: q("a.account_type <> 'internal'"), readonly: true }, 600, 4200),
-      step('observe', '39 rows (13 weeks × 3 plans)', 1800, 30),
+      step('observe', '42 rows (14 weeks × 3 plans)', 1800, 30),
     ]
-    let answer = 'WAU by plan for Q3 2026 (13 ISO weeks × 3 plans), excluding `account_type` = internal. Pro grew 18% over the quarter, Team +6%, Free flat.'
+    let answer = 'WAU by plan for Q3 2026 (14 ISO weeks × 3 plans), excluding `account_type` = internal. Pro grew 18% over the quarter, Team +6%, Free flat.'
     let satisfied = ['quarter', 'internal', 'byplan']
     const claims = [
       { text: 'excludes account_type = internal', term: 'account_type' },
-      { text: '13 weeks × 3 plans', term: '13 weeks × 3 plans' },
+      { text: '14 weeks × 3 plans', term: '14 weeks × 3 plans' },
     ]
-    const golden = { pass: true, detail: 'result hash matches golden fixture (39 rows)' }
+    const golden = { pass: true, detail: 'result hash matches golden fixture (42 rows)' }
 
     if (fault === 'schemaBreak') steps[7] = tool('run_sql', { sql: steps[7].call!.args.query, readonly: 'true' }, 600, 4200, '', 'schemaBreak')
     if (fault === 'ambiguousSpec') {
       steps[6] = step('plan', '“Test accounts” → sessions.is_test. Q3 = Jul–Sep 2026.', 600, 1000, { mark: 'ambiguousSpec' })
       steps[7] = tool('run_sql', { query: q('s.is_test = false'), readonly: true }, 600, 4200, '', 'ambiguousSpec')
-      answer = 'WAU by plan for Q3 2026 (13 ISO weeks × 3 plans), excluding test traffic. Pro grew 18% over the quarter, Team +6%, Free flat.'
+      answer = 'WAU by plan for Q3 2026 (14 ISO weeks × 3 plans), excluding test traffic. Pro grew 18% over the quarter, Team +6%, Free flat.'
       satisfied = ['quarter', 'byplan']
       claims[0] = { text: 'excludes test traffic', term: 'is_test' }
     }
