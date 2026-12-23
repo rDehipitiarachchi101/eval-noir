@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CHALLENGES, type Verdict } from '../eval/challenges'
 import { Code, Kind } from './common'
 
-/** District III: decision mode. Classify each failure mode, get the reasoning and an instrumentation sketch. */
+/** District IV: decision mode. Classify each failure mode, get the reasoning and an instrumentation sketch. */
 
 const OPTIONS: { v: Verdict; label: string; key: string }[] = [
   { v: 'closed', label: 'Closed eval', key: 'c' },

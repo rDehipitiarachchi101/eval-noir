@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Code, Section } from './common'
 import type { Highlight } from '../scene/CityScene'
+import { districtById } from '../districts'
 
 /** District I: definitions, a side-by-side comparison, and the grader spectrum. */
 
@@ -125,7 +126,7 @@ export function Concepts({ onHighlight }: { onHighlight: (h: Highlight) => void 
         <ol className="rules">
           <li>If you can write the assertion, write it. Closed checks are the cheapest signal you will ever get.</li>
           <li>Use open evals to <em>find</em> failures and to measure quality that has no single right answer. Calibrate judges against human labels before trusting them.</li>
-          <li>Every open-eval discovery that can be pinned down should be ratcheted into a closed regression check (see District IV).</li>
+          <li>Every open-eval discovery that can be pinned down should be ratcheted into a closed regression check (see District {districtById('foundry').numeral}, the Foundry).</li>
           <li>Irreversible actions get a deterministic gate, never just a sampled judge.</li>
         </ol>
       </Section>

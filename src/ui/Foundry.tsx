@@ -3,7 +3,7 @@ import { CLUSTERS, MAX_WEEKS, advanceWeek, ciSeconds, discoveryDelay, initialSim
 import { RATCHET_CHECKS } from '../eval/checks'
 import { Code, Section } from './common'
 
-/** District IV: the engineering loop. Production → open evals → clusters → triage → closed checks → CI. */
+/** District V: the engineering loop. Production → open evals → clusters → triage → closed checks → CI. */
 
 const STAGES = [
   { k: 'open', t: 'Production traces', d: '20k agent runs / week' },

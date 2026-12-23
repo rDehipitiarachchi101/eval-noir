@@ -4,7 +4,7 @@ import { closedChecks, OPEN_CHECKS, runAll } from '../eval/checks'
 import type { CheckDef, CheckResult, FaultId, Step } from '../eval/types'
 import { Code, Kind, Section, Status, fmtMs, fmtUsd } from './common'
 
-/** District II: pick a workflow, inject a fault, inspect the trace, run both eval families. */
+/** District III: pick a workflow, inject a fault, inspect the trace, run both eval families. */
 
 const FAULTS: { id: FaultId; label: string; best: 'closed' | 'open' | 'both' | null; lesson: string }[] = [
   { id: 'none', label: 'Clean run', best: null, lesson: 'Nothing should fire. Any check that fails here is a false positive, which is exactly what you calibrate judges against.' },
