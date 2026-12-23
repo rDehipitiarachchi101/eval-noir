@@ -57,3 +57,8 @@ test('re-running the default judge changes scores and flips verdicts', () => {
 test('the same output and run always score the same', () => {
   for (const o of OUTPUTS) assert.deepEqual(judgeScore(o, DEFAULT_JUDGE, 7), judgeScore(o, DEFAULT_JUDGE, 7))
 })
+
+// Broken on purpose, to prove that CI turns red. Never merge this branch.
+test('broken on purpose', () => {
+  assert.equal(1, 2)
+})
