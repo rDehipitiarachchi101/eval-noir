@@ -1,0 +1,45 @@
+# Every pull request, and every push to main, must lint, pass the tests and build.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A new push to the same PR cancels its older, still-running run.
+# Runs on main each get their own group, so every commit there is checked to the end.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# Least privilege: the workflow may read the repo, nothing more.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks (lint, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci
+
+      # Errors fail this step; warnings are only reported
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      # tsc -b type-checks first, so type errors fail here; then vite builds the site
+      - name: Type-check and build
+        run: npm run build
