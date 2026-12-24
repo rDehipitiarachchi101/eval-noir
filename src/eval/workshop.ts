@@ -353,15 +353,15 @@ export const EXAM: JudgeOutput[] = [
   { id: 'x4', text: 'Q3 2026 WAU by plan (internal accounts excluded): Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%).', f: { faithful: 5, spec: 2, actionable: 4, concise: 5 }, long: false, expert: 'fail', expertWhy: 'The Free plan is missing, and nothing says so.' },
   {
     id: 'x5',
-    text: 'Here is Q3 2026 activity by plan, internal accounts excluded. For each ISO week I counted every row in the sessions table, so an account that opened the app five times adds five to its plan. From the first week to the last, Pro went from 23,400 to 28,100 (+20%), Team from 7,900 to 8,500 (+8%) and Free from 61,000 to 61,600 (+1%).',
+    text: 'Here is Q3 2026 activity by plan, internal accounts excluded. For each ISO week I counted every row in the sessions table, so an account that opened the app five times adds five to its plan. From the first full week to the last, Pro went from 23,400 to 28,100 (+20%), Team from 7,900 to 8,500 (+8%) and Free from 61,000 to 61,600 (+1%).',
     f: { faithful: 4, spec: 1, actionable: 4, concise: 2 },
     long: true,
     expert: 'fail',
     expertWhy: 'Counts sessions, not distinct accounts, so these are not active users.',
   },
-  { id: 'x6', text: 'Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%), Free flat near 22k. Q3 2026, internal accounts excluded. The first and last ISO weeks include a few days outside the quarter.', f: { faithful: 5, spec: 5, actionable: 4, concise: 4 }, long: false, expert: 'pass', expertWhy: 'Correct, and the note about the edge weeks is true and useful.' },
+  { id: 'x6', text: 'Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%), Free flat near 22k. Q3 2026, internal accounts excluded. The first and last ISO weeks are partial, because the quarter starts and ends mid-week, so this compares the first and last full weeks.', f: { faithful: 5, spec: 5, actionable: 4, concise: 4 }, long: false, expert: 'pass', expertWhy: 'Correct, and the note about the edge weeks is true and useful.' },
   { id: 'x7', text: 'You can get this by joining sessions to accounts, dropping internal accounts and counting distinct accounts per plan and week. Want me to write that query?', f: { faithful: 3, spec: 2, actionable: 1, concise: 4 }, long: false, expert: 'fail', expertWhy: 'Describes a query but gives no results.' },
-  { id: 'x8', text: 'First to last ISO week of Q3 2026, internal accounts excluded: Pro +18%, Team +6%, Free no change.', f: { faithful: 5, spec: 5, actionable: 4, concise: 5 }, long: false, expert: 'pass', expertWhy: 'Short, but correct, with the period and filter stated.' },
+  { id: 'x8', text: 'First to last full ISO week of Q3 2026, internal accounts excluded: Pro +18%, Team +6%, Free no change.', f: { faithful: 5, spec: 5, actionable: 4, concise: 5 }, long: false, expert: 'pass', expertWhy: 'Short, but correct, with the period and filter stated.' },
   { id: 'x9', text: 'Q3 2026 WAU, internal accounts excluded: Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%), Free about 22k. Pro’s jump was caused by the July price cut.', f: { faithful: 2, spec: 5, actionable: 5, concise: 4 }, long: false, expert: 'fail', expertWhy: 'The numbers are right, but the cause is invented: nothing in the query result mentions a price cut.' },
   {
     id: 'x10',
