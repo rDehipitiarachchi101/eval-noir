@@ -23,7 +23,7 @@ npm run build   # static site in dist/ (relative paths, host anywhere)
 1. **Define success**: pick measurable criteria; spot vague and overfit ones.
 2. **Build the dataset**: choose ≤ 8 cases for coverage and label the expected behaviour.
 3. **Write closed graders**: real JavaScript, run in a sandboxed Web Worker against labelled traces (precision / recall, false alarms).
-4. **Calibrate a judge**: label 12 answers yourself, tune the rubric against verbosity bias and noise, and measure agreement (Cohen's κ).
+4. **Calibrate a judge**: label 12 answers yourself, tune the rubric against verbosity bias and noise, and count the failures it catches and the good answers it clears. Then take a final exam on 12 answers it was not tuned on.
 5. **Run & triage**: your whole suite over 40 agent runs; find gaps and decide fix vs ratchet vs keep open.
 6. **Ship it**: criteria, dataset, graders, judge config and a CI workflow, generated from your choices.
 
@@ -64,7 +64,7 @@ src/eval/
   checks.ts      closed checks (real), open checks (simulated judge), ratcheted checks
   challenges.ts  Tribunal cards
   ratchet.ts     Foundry simulation
-  workshop.ts    Workshop content: criteria, cases, grader challenges, judge outputs, suite runs
+  workshop.ts    Workshop content: criteria, cases, grader challenges, judge outputs and exam, suite runs
   sandbox.ts     runs user-written graders in a throwaway Web Worker (no eval, 1.5 s timeout)
 src/ui/          React panels; App.tsx wires them to the scene
 ```

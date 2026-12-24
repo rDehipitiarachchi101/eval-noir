@@ -859,15 +859,26 @@ ${crit.length ? crit.map((c) => `- [${c.kind ?? 'unmeasurable: rewrite'}] ${c.te
     ? cases.map((c) => JSON.stringify({ id: c.id, question: c.question, category: c.category, expected_behaviour: st.cases[c.id] || 'unlabelled' })).join('\n')
     : '// (choose cases in step 2)'
   const j = st.judge
+  const firstExam = st.exam[0]
+  const exam = firstExam && examCounts(firstExam)
+  const examNote = !exam
+    ? 'exam not taken'
+    : sameSettings(j, firstExam)
+      ? `first exam (simulated judge): caught ${exam.caught} of ${exam.failures} failures, cleared ${exam.cleared} of ${exam.good} good answers`
+      : 'exam taken with different settings; label new examples to test these'
   const judgeYaml = `# evals/judge.yaml
-model: <a different model family than the agent>
+model: <the judge that best matches human labels on new examples>
 criteria: [${(j.criteria.length ? j.criteria : DEFAULT_JUDGE.criteria).join(', ')}]
 aggregate: ${j.agg}
 threshold: ${j.threshold}
 ignore_length: ${j.ignoreLength}
 quote_evidence: ${j.evidence}
-calibration_set: evals/datasets/judge_calibration.jsonl   # your 12 labels
-min_agreement: 0.83`
+calibration_set: evals/datasets/judge_calibration.jsonl   # your 12 labels, used for tuning
+positive_class: fail   # "positive" = a real failure
+max_missed_failures: ${JUDGE_GOAL.maxMissed}
+max_rejected_good: ${JUDGE_GOAL.maxRejected}
+exam_set: evals/datasets/judge_exam.jsonl   # 12 expert labels, never used for tuning
+# ${examNote}`
   const ci = `# .github/workflows/evals.yml
 name: evals
 on:

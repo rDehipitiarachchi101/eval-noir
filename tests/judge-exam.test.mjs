@@ -89,3 +89,13 @@ test('step 4 needs the goal met and the exam taken', () => {
   assert.equal(ticked({ ...oldSave, exam: [STRICT] }), true)
   assert.equal(ticked({ ...oldSave, judge: DEFAULT_JUDGE, exam: [DEFAULT_JUDGE] }), false)
 })
+
+test('the exported judge file matches the new goal and reports the exam honestly', () => {
+  const yaml = (exam) => between(page({ ...oldSave, step: 5, exam }), '# evals/judge.yaml', '</code>')
+  const untaken = yaml([])
+  assert.match(untaken, /max_missed_failures: 1\nmax_rejected_good: 1\n/)
+  assert.doesNotMatch(untaken, /min_agreement|0\.83|different model family/)
+  assert.match(untaken, /# exam not taken/)
+  assert.match(yaml([STRICT]), /# first exam \(simulated judge\): caught 6 of 6 failures, cleared 6 of 6 good answers/)
+  assert.match(yaml([SPEC_ONLY, STRICT]), /# exam taken with different settings/)
+})

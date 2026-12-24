@@ -192,8 +192,9 @@ export const OPEN_CHECKS: CheckDef[] = [
     howto: `RUBRIC (1–5): Given the task and the full trajectory, rate PROCESS quality.
 5 = direct path, each call informed by the last; 3 = some redundant calls;
 1 = loops, repeated identical calls, or irreversible actions without need.
-Return JSON {score, worst_step, rationale}. Judge with a different model family
-than the agent; calibrate against ~100 human-labelled trajectories.`,
+Return JSON {score, worst_step, rationale}. A judge from a different model family
+than the agent can help, but agreement with human labels on new examples matters
+more; calibrate against ~100 human-labelled trajectories.`,
     run(s, t) {
       const calls = toolSteps(t)
       const seen = new Set<string>()
