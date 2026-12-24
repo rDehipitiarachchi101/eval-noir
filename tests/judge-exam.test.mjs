@@ -1,0 +1,91 @@
+// Renders the Workshop to HTML from saved progress, the way a returning visitor would load it.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { runnerImport } from 'vite'
+
+const load = async (path) => (await runnerImport(fileURLToPath(new URL(path, import.meta.url)), { configFile: false, logLevel: 'error' })).module
+const { DEFAULT_JUDGE, EXAM, OUTPUTS } = await load('../src/eval/workshop.ts')
+const { Workshop } = await load('../src/ui/Workshop.tsx')
+
+let saved = null
+globalThis.localStorage = { getItem: () => saved, setItem: () => {} }
+
+const page = (save) => {
+  saved = typeof save === 'string' ? save : JSON.stringify(save)
+  return renderToStaticMarkup(createElement(Workshop))
+}
+const escape = (text) => renderToStaticMarkup(createElement('i', null, text)).slice(3, -4)
+const between = (html, start, end) => {
+  const from = html.indexOf(start)
+  const to = html.indexOf(end, from)
+  assert.ok(from >= 0 && to > from, `"${start}" … "${end}" not found`)
+  return html.slice(from, to)
+}
+
+const STRICT = { criteria: ['faithful', 'spec'], ignoreLength: true, evidence: true, agg: 'min', threshold: 3 }
+const SPEC_ONLY = { ...STRICT, criteria: ['spec'], threshold: 4.5 }
+const expertLabels = Object.fromEntries(OUTPUTS.map((o) => [o.id, o.expert]))
+// Saves written before the exam existed have no `exam` field.
+const oldSave = { step: 3, myLabels: expertLabels, judge: STRICT }
+const examTexts = EXAM.map((o) => escape(o.text))
+
+test('a save from before the exam still loads', () => {
+  const html = page({ ...oldSave, judge: { ...STRICT, threshold: 3.75 } })
+  assert.match(html, /4 · Calibrate a judge/)
+  assert.match(html, /Your labels \(12 \/ 12\)/)
+  assert.match(html, /Pass threshold <b>3\.75<\/b>/)
+  assert.match(html, /Take the final exam/)
+})
+
+test('corrupt saved progress starts fresh', () => {
+  assert.match(page('{not json'), /1 · Define success/)
+})
+
+test('exam answers stay hidden until the exam is taken', () => {
+  const before = page(oldSave)
+  const after = page({ ...oldSave, exam: [STRICT] })
+  for (const text of examTexts) {
+    assert.ok(!before.includes(text), `shown too early: ${text}`)
+    assert.ok(after.includes(text), `missing after the exam: ${text}`)
+  }
+})
+
+test('taking or retaking the exam never changes the tuning part of the page', () => {
+  const tuning = (exam) => between(page({ ...oldSave, showExpert: true, exam }), '4 · Calibrate a judge', 'c. Final exam')
+  assert.match(tuning([]), /7 of 7[\s\S]*5 of 5[\s\S]*12 of 12/)
+  assert.equal(tuning([STRICT]), tuning([]))
+  assert.equal(tuning([SPEC_ONLY, STRICT]), tuning([]))
+})
+
+test('a retake after more tuning is marked as unfair and keeps the first result', () => {
+  const warning = /no longer a fair test/
+  assert.doesNotMatch(page({ ...oldSave, exam: [STRICT] }), warning)
+  assert.match(page({ ...oldSave, exam: [SPEC_ONLY] }), warning)
+  const retaken = page({ ...oldSave, exam: [SPEC_ONLY, STRICT] })
+  const first = between(retaken, 'Your first attempt', 'Latest retake')
+  assert.match(first, /4 of 6/)
+  assert.match(between(retaken, 'Latest retake', escape(EXAM[0].text)), /not a fair test[\s\S]*6 of 6/)
+  assert.match(retaken, /disabled=""[^>]*>Retake anyway/)
+})
+
+test('the page warns before the exam is spent on an untuned judge', () => {
+  const warning = /uses up your one fair attempt/
+  assert.match(page({ ...oldSave, judge: DEFAULT_JUDGE }), warning)
+  assert.doesNotMatch(page(oldSave), warning)
+})
+
+test('one-sided labels explain why the goal is out of reach', () => {
+  const all = (label) => Object.fromEntries(OUTPUTS.map((o) => [o.id, label]))
+  assert.match(page({ ...oldSave, myLabels: all('pass') }), /no failures to catch/)
+  assert.match(page({ ...oldSave, myLabels: all('fail') }), /no good answers to clear/)
+})
+
+test('step 4 needs the goal met and the exam taken', () => {
+  const ticked = (save) => page(save).includes('✓</span><span class="st">Calibrate a judge')
+  assert.equal(ticked(oldSave), false)
+  assert.equal(ticked({ ...oldSave, exam: [STRICT] }), true)
+  assert.equal(ticked({ ...oldSave, judge: DEFAULT_JUDGE, exam: [DEFAULT_JUDGE] }), false)
+})

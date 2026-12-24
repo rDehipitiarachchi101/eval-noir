@@ -7,16 +7,24 @@ import {
   CHALLENGES,
   CRITERIA,
   DEFAULT_JUDGE,
+  EXAM,
   JUDGE_CRITERIA,
+  JUDGE_GOAL,
   MAX_CASES,
   OUTPUTS,
   RUN_CLUSTERS,
   TRIAGE,
   agreement,
+  examCounts,
+  judgeCounts,
   judgeScore,
+  meetsGoal,
+  sameSettings,
   suiteRuns,
+  takeExam,
   type Behaviour,
   type JudgeConfig,
+  type JudgeCounts,
   type JudgeCriterion,
   type TriageAction,
 } from '../eval/workshop'
@@ -50,6 +58,8 @@ interface WS {
   myLabels: Record<string, Label>
   judgeRun: number
   showExpert: boolean
+  /** judge settings used for the final exam: the first attempt, then the latest retake */
+  exam: JudgeConfig[]
   triage: Record<string, TriageAction>
   triageChecked: boolean
   shipped: boolean
@@ -69,6 +79,7 @@ const initial = (): WS => ({
   myLabels: {},
   judgeRun: 0,
   showExpert: false,
+  exam: [],
   triage: {},
   triageChecked: false,
   shipped: false,
@@ -124,17 +135,16 @@ export function Workshop() {
   const labelled = OUTPUTS.filter((o) => st.myLabels[o.id]).length
   const judgeVsYou = useMemo(() => {
     const os = OUTPUTS.filter((o) => st.myLabels[o.id])
-    return agreement(
-      os.map((o) => (judgeScore(o, st.judge, st.judgeRun).pass ? 'pass' : 'fail')),
-      os.map((o) => st.myLabels[o.id]),
-    )
+    const verdicts = os.map((o) => (judgeScore(o, st.judge, st.judgeRun).pass ? 'pass' : 'fail'))
+    const labels = os.map((o) => st.myLabels[o.id])
+    return { ...agreement(verdicts, labels), counts: judgeCounts(verdicts, labels) }
   }, [st.judge, st.judgeRun, st.myLabels])
 
   const done = [
     st.criteriaChecked,
     st.casesChecked,
     !!st.graded.A && st.graded.A.fn === 0 && st.graded.A.fp === 0 && !!st.graded.B && st.graded.B.fp + st.graded.B.fn <= 1,
-    labelled === OUTPUTS.length && judgeVsYou.agree >= 0.83,
+    labelled === OUTPUTS.length && meetsGoal(judgeVsYou.counts) && st.exam.length > 0,
     st.triageChecked,
     st.shipped,
   ]
@@ -446,7 +456,37 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
 
 /* ---------------------------------------------------------- 4 · judge */
 
-function StepJudge({ st, up, judgeVsYou, labelled }: StepProps & { judgeVsYou: { agree: number; kappa: number }; labelled: number }) {
+/** "Failures caught" (TPR) and "good answers cleared" (TNR), red only when over the goal's limit. */
+function CountTiles({ counts: n }: { counts: JudgeCounts }) {
+  return (
+    <>
+      <div className="tile">
+        <span>Failures caught</span>
+        <b className={n.failures - n.caught > JUDGE_GOAL.maxMissed ? 'bad' : ''}>{n.failures ? `${n.caught} of ${n.failures}` : '–'}</b>
+        <em>{n.failures ? 'TPR' : 'none labelled'}</em>
+      </div>
+      <div className="tile">
+        <span>Good answers cleared</span>
+        <b className={n.good - n.cleared > JUDGE_GOAL.maxRejected ? 'bad' : ''}>{n.good ? `${n.cleared} of ${n.good}` : '–'}</b>
+        <em>{n.good ? 'TNR' : 'none labelled'}</em>
+      </div>
+    </>
+  )
+}
+
+function AgreementTile({ label, value }: { label: string; value: { agree: number; kappa: number } }) {
+  return (
+    <div className="tile">
+      <span>{label}</span>
+      <b>
+        {Math.round(value.agree * OUTPUTS.length)} of {OUTPUTS.length}
+      </b>
+      <em>κ {value.kappa.toFixed(2)}</em>
+    </div>
+  )
+}
+
+function StepJudge({ st, up, judgeVsYou, labelled }: StepProps & { judgeVsYou: { agree: number; kappa: number; counts: JudgeCounts }; labelled: number }) {
   const cfg = st.judge
   const setCfg = (p: Partial<JudgeConfig>) => up({ judge: { ...cfg, ...p } })
   const toggleCrit = (c: JudgeCriterion) => setCfg({ criteria: cfg.criteria.includes(c) ? cfg.criteria.filter((x) => x !== c) : [...cfg.criteria, c] })
@@ -454,10 +494,12 @@ function StepJudge({ st, up, judgeVsYou, labelled }: StepProps & { judgeVsYou: {
     OUTPUTS.filter((o) => st.myLabels[o.id]).map((o) => st.myLabels[o.id]),
     OUTPUTS.filter((o) => st.myLabels[o.id]).map((o) => o.expert),
   )
-  const judgeVsExpert = agreement(
+  const judgeVsExpert = judgeCounts(
     OUTPUTS.map((o) => (judgeScore(o, cfg, st.judgeRun).pass ? 'pass' : 'fail')),
     OUTPUTS.map((o) => o.expert),
   )
+  const { counts } = judgeVsYou
+  const goalMet = meetsGoal(counts)
   const rubric = `You are grading a data agent's answer to: "{question}".
 Query result (ground truth):
 {result_table}
@@ -472,7 +514,16 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
     <Section title="4 · Calibrate a judge">
       <p className="small">
         An LLM judge is a model, so you have to measure it before you trust it. First <b>label 12 answers yourself</b>. Then tune the rubric until the judge
-        agrees with you (aim for ≥ 83%, i.e. 10 of 12).
+        misses at most {JUDGE_GOAL.maxMissed} failure and rejects at most {JUDGE_GOAL.maxRejected} good answer, counted against your labels. It must also get at
+        least one of each kind right. The judge here is simulated.
+      </p>
+      <p className="small">
+        “Positive” means a <b>real failure</b>, the thing you want the judge to find. While tuning, that is any answer you labelled fail. Failures caught is
+        the true positive rate (TPR); good answers cleared is the true negative rate (TNR). A single agreement number hides which mistake the judge makes.
+      </p>
+      <p className="small">
+        Twelve examples are too few for firm percentages: with about six of each kind, one answer moves a rate by roughly 17 points. So read these as counts.
+        Real teams label many more.
       </p>
 
       <h4 className="sub">a. Your labels ({labelled} / {OUTPUTS.length})</h4>
@@ -558,22 +609,30 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
           </div>
 
           <div className="tiles">
-            <div className="tile">
-              <span>Judge vs you</span>
-              <b className={judgeVsYou.agree < 0.83 ? 'bad' : ''}>{pct(judgeVsYou.agree)}</b>
-              <em>κ {judgeVsYou.kappa.toFixed(2)}</em>
-            </div>
-            <div className="tile">
-              <span>Judge vs expert</span>
-              <b>{st.showExpert ? pct(judgeVsExpert.agree) : '?'}</b>
-              <em>{st.showExpert ? `κ ${judgeVsExpert.kappa.toFixed(2)}` : 'hidden'}</em>
-            </div>
-            <div className="tile">
-              <span>You vs expert</span>
-              <b>{st.showExpert ? pct(youVsExpert.agree) : '?'}</b>
-              <em>{st.showExpert ? `κ ${youVsExpert.kappa.toFixed(2)}` : 'hidden'}</em>
-            </div>
+            <CountTiles counts={counts} />
+            <AgreementTile label="Agreement" value={judgeVsYou} />
           </div>
+          <p className="small">
+            {!counts.failures || !counts.good ? (
+              <>
+                You labelled every answer {counts.good ? 'pass' : 'fail'}, so there {counts.good ? 'are no failures to catch' : 'are no good answers to clear'}. The
+                judge can’t be measured on that kind, and the goal can’t be met, until your labels include both.
+              </>
+            ) : (
+              <>
+                Tuning goal: <b>{goalMet ? 'met' : 'not met yet'}</b>.
+              </>
+            )}
+          </p>
+          {st.showExpert && (
+            <>
+              <p className="small">The same judge against the expert’s labels, and your labels against the expert’s:</p>
+              <div className="tiles">
+                <CountTiles counts={judgeVsExpert} />
+                <AgreementTile label="You vs expert" value={youVsExpert} />
+              </div>
+            </>
+          )}
           <div className="btns">
             <button type="button" className="ghost" onClick={() => up({ judgeRun: st.judgeRun + 1 })}>
               Re-run judge (new sample)
@@ -583,13 +642,95 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
             </button>
           </div>
           <p className="small">
-            Re-run a few times: if verdicts flip, the judge is too noisy to gate on. κ (Cohen’s kappa) corrects for agreement by chance; above 0.6 is usable.
-            Your own disagreement with the expert shows why real teams use two labellers.
+            Re-run a few times: if verdicts flip, the judge is too noisy to gate on. κ (Cohen’s kappa) corrects for agreement by chance, but from 12
+            examples it is only a rough signal. Your own disagreement with the expert shows why real teams use two labellers.
           </p>
           <Code label="judge prompt generated from your rubric">{rubric}</Code>
+
+          <FinalExam st={st} up={up} goalMet={goalMet} />
         </>
       )}
     </Section>
+  )
+}
+
+function FinalExam({ st, up, goalMet }: StepProps & { goalMet: boolean }) {
+  const take = () => up({ exam: takeExam(st.exam, st.judge) })
+  const [first, retake] = st.exam
+  if (!first)
+    return (
+      <>
+        <h4 className="sub">c. Final exam</h4>
+        <p className="small">
+          You tuned the judge on 12 answers, so a good score on them may only mean it fits those 12. The exam runs your simulated judge on{' '}
+          <b>{EXAM.length} new answers</b> labelled by the expert. They stay hidden until you take it. Take it once, when you have finished tuning.
+        </p>
+        {!goalMet && (
+          <p className="small">
+            <b>Your judge hasn’t met the tuning goal.</b> You can take the exam now, but that uses up your one fair attempt.
+          </p>
+        )}
+        <button type="button" className="primary" onClick={take}>
+          Take the final exam
+        </button>
+      </>
+    )
+
+  const counts = examCounts(first)
+  const changed = !sameSettings(st.judge, first)
+  return (
+    <>
+      <h4 className="sub">c. Final exam</h4>
+      <p className="small">Your first attempt, against the expert’s labels:</p>
+      <div className="tiles">
+        <CountTiles counts={counts} />
+      </div>
+      <p className="small">
+        {meetsGoal(counts)
+          ? 'The judge stays within the same limits on answers it was not tuned on. That is a good sign, but still only 12 answers.'
+          : 'The judge breaks the same limits on answers it was not tuned on. A good tuning result alone would not have shown you that.'}{' '}
+        The exam always uses the same simulated sample, so the same settings always get the same result.
+      </p>
+      {changed && (
+        <>
+          <p className="small">
+            You have changed the judge since that attempt, and you have now seen these answers. <b>A retake after more tuning is no longer a fair test.</b> To
+            test the new settings fairly, you would need new labelled examples.
+          </p>
+          <button type="button" className="ghost" disabled={!!retake && sameSettings(st.judge, retake)} onClick={take}>
+            Retake anyway
+          </button>
+        </>
+      )}
+      {retake && (
+        <>
+          <p className="small">
+            Latest retake, <b>not a fair test</b>:
+          </p>
+          <div className="tiles">
+            <CountTiles counts={examCounts(retake)} />
+          </div>
+        </>
+      )}
+      <p className="small">The exam answers, with the verdicts from your first attempt:</p>
+      <ul className="outputs">
+        {EXAM.map((o) => {
+          const verdict = judgeScore(o, first).pass ? 'pass' : 'fail'
+          return (
+            <li key={o.id} className={verdict === o.expert ? '' : 'wrong'}>
+              <div className="o-head">
+                <span className="res-id">{o.id}</span>
+              </div>
+              <p className="o-text">{o.text}</p>
+              <div className="mini o-judge">
+                judge: <b className={verdict === 'pass' ? 'ok' : 'no'}>{verdict}</b> · expert: <b className={o.expert === 'pass' ? 'ok' : 'no'}>{o.expert}</b> (
+                {o.expertWhy})
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </>
   )
 }
 
