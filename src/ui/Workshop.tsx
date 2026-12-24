@@ -60,6 +60,8 @@ interface WS {
   showExpert: boolean
   /** judge settings used for the final exam: the first attempt, then the latest retake */
   exam: JudgeConfig[]
+  /** the exam was taken before starting over, so its answers are no longer new */
+  examSeen: boolean
   triage: Record<string, TriageAction>
   triageChecked: boolean
   shipped: boolean
@@ -80,6 +82,7 @@ const initial = (): WS => ({
   judgeRun: 0,
   showExpert: false,
   exam: [],
+  examSeen: false,
   triage: {},
   triageChecked: false,
   shipped: false,
@@ -193,7 +196,7 @@ export function Workshop() {
         type="button"
         className="linkish"
         onClick={() => {
-          setSt(initial())
+          setSt((s) => ({ ...initial(), examSeen: s.examSeen || s.exam.length > 0 }))
         }}
       >
         Start the workshop over
@@ -462,12 +465,12 @@ function CountTiles({ counts: n }: { counts: JudgeCounts }) {
     <>
       <div className="tile">
         <span>Failures caught</span>
-        <b className={n.failures - n.caught > JUDGE_GOAL.maxMissed ? 'bad' : ''}>{n.failures ? `${n.caught} of ${n.failures}` : '–'}</b>
+        <b className={`count ${n.failures - n.caught > JUDGE_GOAL.maxMissed ? 'bad' : ''}`}>{n.failures ? `${n.caught} of ${n.failures}` : '–'}</b>
         <em>{n.failures ? 'TPR' : 'none labelled'}</em>
       </div>
       <div className="tile">
         <span>Good answers cleared</span>
-        <b className={n.good - n.cleared > JUDGE_GOAL.maxRejected ? 'bad' : ''}>{n.good ? `${n.cleared} of ${n.good}` : '–'}</b>
+        <b className={`count ${n.good - n.cleared > JUDGE_GOAL.maxRejected ? 'bad' : ''}`}>{n.good ? `${n.cleared} of ${n.good}` : '–'}</b>
         <em>{n.good ? 'TNR' : 'none labelled'}</em>
       </div>
     </>
@@ -478,7 +481,7 @@ function AgreementTile({ label, value }: { label: string; value: { agree: number
   return (
     <div className="tile">
       <span>{label}</span>
-      <b>
+      <b className="count">
         {Math.round(value.agree * OUTPUTS.length)} of {OUTPUTS.length}
       </b>
       <em>κ {value.kappa.toFixed(2)}</em>
@@ -655,20 +658,37 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
 }
 
 function FinalExam({ st, up, goalMet }: StepProps & { goalMet: boolean }) {
-  const take = () => up({ exam: takeExam(st.exam, st.judge) })
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  // The pressed button disappears or turns disabled, so move focus to the heading: the result is read next.
+  const take = () => {
+    up({ exam: takeExam(st.exam, st.judge) })
+    headingRef.current?.focus()
+  }
+  const heading = (
+    <h4 className="sub" ref={headingRef} tabIndex={-1}>
+      c. Final exam
+    </h4>
+  )
   const [first, retake] = st.exam
   if (!first)
     return (
       <>
-        <h4 className="sub">c. Final exam</h4>
+        {heading}
         <p className="small">
           You tuned the judge on 12 answers, so a good score on them may only mean it fits those 12. The exam runs your simulated judge on{' '}
           <b>{EXAM.length} new answers</b> labelled by the expert. They stay hidden until you take it. Take it once, when you have finished tuning.
         </p>
-        {!goalMet && (
+        <p className="small">This step is complete once the judge meets the tuning goal and you have taken the exam, whatever the exam result.</p>
+        {st.examSeen ? (
           <p className="small">
-            <b>Your judge hasn’t met the tuning goal.</b> You can take the exam now, but that uses up your one fair attempt.
+            <b>You saw these answers before you started over,</b> so the exam is no longer a fair test. You can still take it for practice.
           </p>
+        ) : (
+          !goalMet && (
+            <p className="small">
+              <b>Your judge hasn’t met the tuning goal.</b> You can take the exam now, but that uses up your one fair attempt.
+            </p>
+          )
         )}
         <button type="button" className="primary" onClick={take}>
           Take the final exam
@@ -680,15 +700,25 @@ function FinalExam({ st, up, goalMet }: StepProps & { goalMet: boolean }) {
   const changed = !sameSettings(st.judge, first)
   return (
     <>
-      <h4 className="sub">c. Final exam</h4>
-      <p className="small">Your first attempt, against the expert’s labels:</p>
+      {heading}
+      <p className="small">
+        {st.examSeen ? (
+          <>
+            Your first attempt since starting over, <b>not a fair test</b> because you had already seen these answers:
+          </>
+        ) : (
+          'Your first attempt, against the expert’s labels:'
+        )}
+      </p>
       <div className="tiles">
         <CountTiles counts={counts} />
       </div>
       <p className="small">
         {meetsGoal(counts)
-          ? 'The judge stays within the same limits on answers it was not tuned on. That is a good sign, but still only 12 answers.'
-          : 'The judge breaks the same limits on answers it was not tuned on. A good tuning result alone would not have shown you that.'}{' '}
+          ? st.examSeen
+            ? 'The judge stays within the same limits, but only answers you have never seen could show that it works on new ones.'
+            : 'The judge stays within the same limits on answers it was not tuned on. That is a good sign, but still only 12 answers.'
+          : 'The judge breaks the same limits on the exam. It may fit your 12 tuning answers too closely, it may need more tuning, or your labels may differ from the expert’s. Compare the answers below.'}{' '}
         The exam always uses the same simulated sample, so the same settings always get the same result.
       </p>
       {changed && (
@@ -863,9 +893,11 @@ ${crit.length ? crit.map((c) => `- [${c.kind ?? 'unmeasurable: rewrite'}] ${c.te
   const exam = firstExam && examCounts(firstExam)
   const examNote = !exam
     ? 'exam not taken'
-    : sameSettings(j, firstExam)
-      ? `first exam (simulated judge): caught ${exam.caught} of ${exam.failures} failures, cleared ${exam.cleared} of ${exam.good} good answers`
-      : 'exam taken with different settings; label new examples to test these'
+    : st.examSeen
+      ? 'exam answers were seen before this attempt; label new examples for a fair test'
+      : sameSettings(j, firstExam)
+        ? `first exam (simulated judge): caught ${exam.caught} of ${exam.failures} failures, cleared ${exam.cleared} of ${exam.good} good answers`
+        : 'exam taken with different settings; label new examples to test these'
   const judgeYaml = `# evals/judge.yaml
 model: <the judge that best matches human labels on new examples>
 criteria: [${(j.criteria.length ? j.criteria : DEFAULT_JUDGE.criteria).join(', ')}]
@@ -877,7 +909,7 @@ calibration_set: evals/datasets/judge_calibration.jsonl   # your 12 labels, used
 positive_class: fail   # "positive" = a real failure
 max_missed_failures: ${JUDGE_GOAL.maxMissed}
 max_rejected_good: ${JUDGE_GOAL.maxRejected}
-exam_set: evals/datasets/judge_exam.jsonl   # 12 expert labels, never used for tuning
+exam_set: evals/datasets/judge_exam.jsonl   # 12 expert labels, keep out of tuning
 # ${examNote}`
   const ci = `# .github/workflows/evals.yml
 name: evals

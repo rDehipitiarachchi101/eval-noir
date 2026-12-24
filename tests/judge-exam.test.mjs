@@ -69,6 +69,18 @@ test('a retake after more tuning is marked as unfair and keeps the first result'
   assert.match(first, /4 of 6/)
   assert.match(between(retaken, 'Latest retake', escape(EXAM[0].text)), /not a fair test[\s\S]*6 of 6/)
   assert.match(retaken, /disabled=""[^>]*>Retake anyway/)
+  // The first judge got 2 answers wrong and the retake none, so 2 marked rows means the list still shows the first.
+  const answers = retaken.slice(retaken.indexOf('with the verdicts from your first attempt'))
+  assert.equal(answers.match(/<li class="wrong">/g)?.length, 2)
+})
+
+test('starting over does not make seen exam answers a fair test again', () => {
+  const seen = { ...oldSave, examSeen: true }
+  const before = page({ ...seen, judge: DEFAULT_JUDGE })
+  assert.match(before, /no longer a fair test/)
+  assert.doesNotMatch(before, /one fair attempt/)
+  assert.match(page({ ...seen, exam: [STRICT] }), /since starting over, <b>not a fair test<\/b>/)
+  assert.match(page({ ...seen, step: 5, exam: [STRICT] }), /# exam answers were seen before this attempt/)
 })
 
 test('the page warns before the exam is spent on an untuned judge', () => {
@@ -96,6 +108,7 @@ test('the exported judge file matches the new goal and reports the exam honestly
   assert.match(untaken, /max_missed_failures: 1\nmax_rejected_good: 1\n/)
   assert.doesNotMatch(untaken, /min_agreement|0\.83|different model family/)
   assert.match(untaken, /# exam not taken/)
+  assert.doesNotMatch(yaml([SPEC_ONLY, STRICT]), /never used for tuning/)
   assert.match(yaml([STRICT]), /# first exam \(simulated judge\): caught 6 of 6 failures, cleared 6 of 6 good answers/)
   assert.match(yaml([SPEC_ONLY, STRICT]), /# exam taken with different settings/)
 })

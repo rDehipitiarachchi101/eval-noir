@@ -1298,6 +1298,11 @@ input[type='range'] {
 .tile b.bad {
   color: var(--fail);
 }
+/* "12 of 12" must fit on one line in a third of the panel */
+.tile b.count {
+  font-size: 22px;
+  white-space: nowrap;
+}
 .bars {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
