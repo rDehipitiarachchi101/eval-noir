@@ -7,7 +7,7 @@ import { runnerImport } from 'vite'
 // Vite loads the TypeScript the same way the app does, so the tests need no extra packages.
 const file = fileURLToPath(new URL('../src/eval/workshop.ts', import.meta.url))
 const { module } = await runnerImport(file, { configFile: false, logLevel: 'error' })
-const { DEFAULT_JUDGE, OUTPUTS, judgeScore, noise } = module
+const { DEFAULT_JUDGE, EXAM, OUTPUTS, examCounts, judgeCounts, judgeScore, meetsGoal, noise, sameSettings, takeExam } = module
 
 const RUNS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
@@ -56,4 +56,57 @@ test('re-running the default judge changes scores and flips verdicts', () => {
 
 test('the same output and run always score the same', () => {
   for (const o of OUTPUTS) assert.deepEqual(judgeScore(o, DEFAULT_JUDGE, 7), judgeScore(o, DEFAULT_JUDGE, 7))
+})
+
+// Known judges and their exact results at run 0, against the expert labels.
+const STRICT = { criteria: ['faithful', 'spec'], ignoreLength: true, evidence: true, agg: 'min', threshold: 3 }
+const count = (caught, failures, cleared, good) => ({ caught, failures, cleared, good })
+const KNOWN = [
+  { name: 'the default judge', cfg: DEFAULT_JUDGE, tuning: count(2, 7, 5, 5), goal: false, exam: count(4, 6, 6, 6) },
+  { name: 'faithful + spec', cfg: STRICT, tuning: count(7, 7, 5, 5), goal: true, exam: count(6, 6, 6, 6) },
+  // Agrees on 10 of 12, so it met the old 83% goal while rejecting 2 of the 5 good answers.
+  { name: 'all four criteria', cfg: { ...STRICT, criteria: DEFAULT_JUDGE.criteria }, tuning: count(7, 7, 3, 5), goal: false, exam: count(6, 6, 4, 6) },
+  // The reason the exam exists: fine on the tuning answers, but misses 2 failures on new ones.
+  { name: 'spec only', cfg: { ...STRICT, criteria: ['spec'], threshold: 4.5 }, tuning: count(6, 7, 4, 5), goal: true, exam: count(4, 6, 6, 6) },
+]
+const tuningCounts = (cfg) =>
+  judgeCounts(
+    OUTPUTS.map((o) => (judgeScore(o, cfg).pass ? 'pass' : 'fail')),
+    OUTPUTS.map((o) => o.expert),
+  )
+
+for (const { name, cfg, tuning, goal, exam } of KNOWN) {
+  test(`${name}: tuning and exam counts are pinned`, () => {
+    assert.deepEqual(tuningCounts(cfg), tuning)
+    assert.equal(meetsGoal(tuning), goal)
+    assert.deepEqual(examCounts(cfg), exam)
+  })
+}
+
+test('labels with only passes or only fails never meet the goal', () => {
+  for (const label of ['pass', 'fail']) {
+    const labels = OUTPUTS.map(() => label)
+    assert.equal(meetsGoal(judgeCounts(labels, labels)), false)
+  }
+})
+
+test('the exam shares no answers with the tuning set', () => {
+  assert.equal(EXAM.length, 12)
+  const all = [...OUTPUTS, ...EXAM]
+  assert.equal(new Set(all.map((o) => o.id)).size, all.length)
+  assert.equal(new Set(all.map((o) => o.text)).size, all.length)
+})
+
+test('sameSettings ignores criteria order and treats an empty list as all four', () => {
+  assert.ok(sameSettings(STRICT, { ...STRICT, criteria: ['spec', 'faithful'] }))
+  assert.ok(sameSettings(DEFAULT_JUDGE, { ...DEFAULT_JUDGE, criteria: [] }))
+  for (const change of [{ criteria: ['spec'] }, { ignoreLength: false }, { evidence: false }, { agg: 'mean' }, { threshold: 3.25 }])
+    assert.ok(!sameSettings(STRICT, { ...STRICT, ...change }), JSON.stringify(change))
+})
+
+test('retakes never replace the first exam attempt', () => {
+  const [a, b, c] = KNOWN.map((k) => k.cfg)
+  assert.deepEqual(takeExam([], a), [a])
+  assert.deepEqual(takeExam([a], b), [a, b])
+  assert.deepEqual(takeExam([a, b], c), [a, c])
 })

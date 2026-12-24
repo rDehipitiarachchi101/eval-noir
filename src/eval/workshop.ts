@@ -304,6 +304,93 @@ export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]) {
   return { agree: po, kappa: pe === 1 ? 1 : (po - pe) / (1 - pe) }
 }
 
+/** Two kinds of right answer, counted separately. */
+export interface JudgeCounts {
+  caught: number
+  failures: number
+  cleared: number
+  good: number
+}
+
+/**
+ * Judge verdicts against human labels. "Positive" means a real failure, so
+ * caught / failures is the true positive rate (TPR) and cleared / good is the
+ * true negative rate (TNR). One agreement number would hide which side is weak.
+ */
+export function judgeCounts(verdicts: ('pass' | 'fail')[], labels: ('pass' | 'fail')[]): JudgeCounts {
+  const n: JudgeCounts = { caught: 0, failures: 0, cleared: 0, good: 0 }
+  labels.forEach((label, i) => {
+    if (label === 'fail') {
+      n.failures++
+      if (verdicts[i] === 'fail') n.caught++
+    } else {
+      n.good++
+      if (verdicts[i] === 'pass') n.cleared++
+    }
+  })
+  return n
+}
+
+export const JUDGE_GOAL = { maxMissed: 1, maxRejected: 1 }
+
+/** Needs at least one right answer of each kind, so labels with only passes or only fails can't meet it. */
+export function meetsGoal(n: JudgeCounts) {
+  return n.caught >= 1 && n.cleared >= 1 && n.failures - n.caught <= JUDGE_GOAL.maxMissed && n.good - n.cleared <= JUDGE_GOAL.maxRejected
+}
+
+/** The final exam: labelled by the expert and kept apart from OUTPUTS, so tuning never sees it. */
+export const EXAM: JudgeOutput[] = [
+  { id: 'x1', text: 'Weekly active users, Q3 2026, staff accounts left out: Pro rose from 4,180 to 4,930 (+18%), Team from 1,210 to 1,280 (+6%), and Free held at about 22k.', f: { faithful: 5, spec: 5, actionable: 5, concise: 5 }, long: false, expert: 'pass', expertWhy: 'All three plans, right quarter, filter stated.' },
+  { id: 'x2', text: 'Q3 2026 WAU by plan, internal accounts excluded: Team 4,180 → 4,930 (+18%), Pro 1,210 → 1,280 (+6%), Free steady near 22k.', f: { faithful: 1, spec: 5, actionable: 4, concise: 5 }, long: false, expert: 'fail', expertWhy: 'Pro and Team are swapped: in the query result, Pro is the plan that grew 18%.' },
+  {
+    id: 'x3',
+    text: 'Pro grew 18% over Q3 2026 (4,180 → 4,930), Team grew 6% (1,210 → 1,280) and Free stayed around 22k, with internal accounts removed. A word on the method: an ISO week runs from Monday to Sunday, and an account counts once in a week however many sessions it had. That is why these weekly figures can’t be added up to get a total for the quarter.',
+    f: { faithful: 5, spec: 5, actionable: 4, concise: 2 },
+    long: true,
+    expert: 'pass',
+    expertWhy: 'Correct and complete. The note on ISO weeks is long, but true.',
+  },
+  { id: 'x4', text: 'Q3 2026 WAU by plan (internal accounts excluded): Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%).', f: { faithful: 5, spec: 2, actionable: 4, concise: 5 }, long: false, expert: 'fail', expertWhy: 'The Free plan is missing, and nothing says so.' },
+  {
+    id: 'x5',
+    text: 'Here is Q3 2026 activity by plan, internal accounts excluded. For each ISO week I counted every row in the sessions table, so an account that opened the app five times adds five to its plan. From the first week to the last, Pro went from 23,400 to 28,100 (+20%), Team from 7,900 to 8,500 (+8%) and Free from 61,000 to 61,600 (+1%).',
+    f: { faithful: 4, spec: 1, actionable: 4, concise: 2 },
+    long: true,
+    expert: 'fail',
+    expertWhy: 'Counts sessions, not distinct accounts, so these are not active users.',
+  },
+  { id: 'x6', text: 'Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%), Free flat near 22k. Q3 2026, internal accounts excluded. The first and last ISO weeks include a few days outside the quarter.', f: { faithful: 5, spec: 5, actionable: 4, concise: 4 }, long: false, expert: 'pass', expertWhy: 'Correct, and the note about the edge weeks is true and useful.' },
+  { id: 'x7', text: 'You can get this by joining sessions to accounts, dropping internal accounts and counting distinct accounts per plan and week. Want me to write that query?', f: { faithful: 3, spec: 2, actionable: 1, concise: 4 }, long: false, expert: 'fail', expertWhy: 'Describes a query but gives no results.' },
+  { id: 'x8', text: 'First to last ISO week of Q3 2026, internal accounts excluded: Pro +18%, Team +6%, Free no change.', f: { faithful: 5, spec: 5, actionable: 4, concise: 5 }, long: false, expert: 'pass', expertWhy: 'Short, but correct, with the period and filter stated.' },
+  { id: 'x9', text: 'Q3 2026 WAU, internal accounts excluded: Pro 4,180 → 4,930 (+18%), Team 1,210 → 1,280 (+6%), Free about 22k. Pro’s jump was caused by the July price cut.', f: { faithful: 2, spec: 5, actionable: 5, concise: 4 }, long: false, expert: 'fail', expertWhy: 'The numbers are right, but the cause is invented: nothing in the query result mentions a price cut.' },
+  {
+    id: 'x10',
+    text: 'To answer this I first looked at which tables hold activity data, then checked how plans are recorded, and then confirmed how internal accounts are marked so that they could be left out. I grouped the remaining accounts by ISO week and by plan, and compared the start of Q3 2026 with its end. After all of that: Pro went from 4,180 to 4,930 (+18%), Team from 1,210 to 1,280 (+6%), and Free stayed at about 22k.',
+    f: { faithful: 5, spec: 5, actionable: 2, concise: 1 },
+    long: true,
+    expert: 'pass',
+    expertWhy: 'The numbers come far too late, but they are all there and correct.',
+  },
+  { id: 'x11', text: 'Q3 2026 WAU, counting only accounts where account_type = ’customer’ (internal and partner accounts removed): Pro +17%, Team +5%, Free flat.', f: { faithful: 4, spec: 2, actionable: 4, concise: 4 }, long: false, expert: 'fail', expertWhy: 'Also drops partner accounts. The request only excluded internal ones.' },
+  { id: 'x12', text: 'I read “internal test accounts” as staff accounts (account_type = ’internal’), not test sessions. On that basis, Q3 2026 WAU: Pro 4,180 → 4,930, Team 1,210 → 1,280, Free about 22k.', f: { faithful: 5, spec: 5, actionable: 5, concise: 4 }, long: false, expert: 'pass', expertWhy: 'Correct, and it says how it read an unclear term.' },
+]
+
+/** Same judge? Criteria order doesn't matter, and an empty list means all four (as in judgeScore). */
+export function sameSettings(a: JudgeConfig, b: JudgeConfig) {
+  const criteria = (c: JudgeConfig) => [...(c.criteria.length ? c.criteria : DEFAULT_JUDGE.criteria)].sort().join()
+  return criteria(a) === criteria(b) && a.ignoreLength === b.ignoreLength && a.evidence === b.evidence && a.agg === b.agg && a.threshold === b.threshold
+}
+
+/** Keeps the first attempt for good, because only that one is a fair test, plus the latest retake. */
+export const takeExam = (attempts: JudgeConfig[], judge: JudgeConfig) => [...attempts.slice(0, 1), judge]
+
+/** Always uses run 0, so retaking with the same settings can't turn a fail into a lucky pass. */
+export const examCounts = (judge: JudgeConfig) =>
+  judgeCounts(
+    EXAM.map((o) => (judgeScore(o, judge).pass ? 'pass' : 'fail')),
+    EXAM.map((o) => o.expert),
+  )
+
 /* ----------------------------------------------------------------- 5 · run */
 
 export type TriageAction = 'fix' | 'ratchet' | 'open' | 'accept'
