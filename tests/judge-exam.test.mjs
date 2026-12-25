@@ -95,6 +95,13 @@ test('one-sided labels explain why the goal is out of reach', () => {
   assert.match(page({ ...oldSave, myLabels: all('fail') }), /no good answers to clear/)
 })
 
+test('kappa shows a dash when you and the judge both use only one label', () => {
+  const allPass = Object.fromEntries(OUTPUTS.map((o) => [o.id, 'pass']))
+  const lenient = { ...DEFAULT_JUDGE, criteria: ['faithful', 'concise'], threshold: 2.5 } // passes all 12
+  assert.match(page({ ...oldSave, myLabels: allPass, judge: lenient }), /12 of 12<\/b><em>κ – \(only one label used\)/)
+  assert.match(page(oldSave), /<em>κ \d\.\d\d<\/em>/)
+})
+
 test('step 4 needs the goal met and the exam taken', () => {
   const ticked = (save) => page(save).includes('✓</span><span class="st">Calibrate a judge')
   assert.equal(ticked(oldSave), false)

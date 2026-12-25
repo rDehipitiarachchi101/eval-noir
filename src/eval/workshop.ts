@@ -287,8 +287,14 @@ export function judgeScore(o: JudgeOutput, cfg: JudgeConfig, run = 0) {
   return { score: Math.round(s * 100) / 100, pass: s >= cfg.threshold }
 }
 
+export interface Agreement {
+  agree: number
+  /** null when both sides use one and the same label throughout: chance agreement is then 100%, so kappa is 0/0 */
+  kappa: number | null
+}
+
 /** Agreement and Cohen's kappa between two pass/fail label sets. */
-export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]) {
+export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]): Agreement {
   const n = a.length
   if (!n) return { agree: 0, kappa: 0 }
   let same = 0
@@ -301,7 +307,7 @@ export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]) {
   }
   const po = same / n
   const pe = (ap / n) * (bp / n) + (1 - ap / n) * (1 - bp / n)
-  return { agree: po, kappa: pe === 1 ? 1 : (po - pe) / (1 - pe) }
+  return { agree: po, kappa: pe === 1 ? null : (po - pe) / (1 - pe) }
 }
 
 /** Two kinds of right answer, counted separately. */

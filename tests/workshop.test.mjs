@@ -117,10 +117,9 @@ test('Cohen’s kappa corrects agreement for chance', () => {
   const a = labels('p'.repeat(25) + 'f'.repeat(25))
   const b = labels('p'.repeat(20) + 'f'.repeat(5) + 'p'.repeat(10) + 'f'.repeat(15))
   near(agreement(a, b), 0.7, 0.4)
-  // Both raters give every answer the same label: chance agreement is already 100%, so kappa
-  // is strictly undefined (0/0). The app counts it as 1 by convention.
-  near(agreement(labels('ppp'), labels('ppp')), 1, 1)
-  near(agreement(labels('fff'), labels('fff')), 1, 1)
+  // Both raters give every answer the same label: chance agreement is already 100%, so kappa is undefined (0/0).
+  assert.deepEqual(agreement(labels('ppp'), labels('ppp')), { agree: 1, kappa: null })
+  assert.deepEqual(agreement(labels('fff'), labels('fff')), { agree: 1, kappa: null })
   near(agreement([], []), 0, 0)
 })
 
