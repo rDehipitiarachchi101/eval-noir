@@ -65,6 +65,23 @@ test('healthy traces pass every check, with and without ratchets', () => {
         assert.equal(r.status, r.id === 'O4' ? 'info' : 'pass', `${scenario.id} ${r.id}`)
 })
 
+test('failure clustering puts each fault in its own cluster', () => {
+  const LOOPS = 'Loops / over-fetching'
+  const DROPPED = 'Dropped constraint on ambiguous spec'
+  const PHANTOM = 'Phantom identifiers / unsupported claims'
+  const RISKY = 'Risky or irreversible action'
+  const own = { loop: LOOPS, ambiguousSpec: DROPPED, phantomFlag: PHANTOM, destructive: RISKY }
+  // The simulated 200 traces hold 18, 14, 11 and 3 of these faults, so a trace in the wrong cluster changes a count.
+  const counts = [[LOOPS, 18], [DROPPED, 14], [PHANTOM, 11], [RISKY, 3]]
+  forEveryTrace((scenario, fault, where) => {
+    const { detail } = results(scenario, fault, NOTHING).find((r) => r.id === 'O4')
+    const clusters = counts.map(([name, n]) => `${name === own[fault] ? '▶ ' : ''}${name}: ${n} / 200 traces`)
+    assert.deepEqual(detail.slice(0, 4), clusters, where)
+    // Schema breaks look healthy to a judge, so clustering misses them.
+    assert.equal(detail[4], own[fault] ? `this trace belongs to: ${own[fault]}` : 'this trace: no failure cluster (healthy)', where)
+  })
+})
+
 test('promoting a discovery adds only its own closed check', () => {
   const ids = (...promoted) => closedChecks(new Set(promoted)).map((c) => c.id)
   const base = ['C1', 'C2', 'C3', 'C4']
