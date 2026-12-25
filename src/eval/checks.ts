@@ -270,6 +270,8 @@ Score = 5 × supported / total, capped at 2 if any claim is not_found.`,
       // Simulated production mix for this workflow (per 200 sampled traces).
       const mix: [FaultId, number][] = [['none', 150], ['loop', 18], ['ambiguousSpec', 14], ['phantomFlag', 11], ['schemaBreak', 4], ['destructive', 3]]
       const label = (tr: Trace) => {
+        // The O1 and O2 judges also fail risky actions, so name those first or they'd count as loops or dropped constraints.
+        if (toolSteps(tr).some((c) => RISKY.test(JSON.stringify(c.call!.args)))) return ['Risky or irreversible action']
         const out: string[] = []
         if (OPEN_CHECKS[0].run(s, tr).status === 'fail') out.push('Loops / over-fetching')
         if (OPEN_CHECKS[1].run(s, tr).status === 'fail') out.push('Dropped constraint on ambiguous spec')

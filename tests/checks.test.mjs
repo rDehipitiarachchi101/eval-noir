@@ -1,0 +1,116 @@
+// Which check catches which fault, in every workflow. The SQL verdicts are pinned in scenarios.test.mjs.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { runnerImport } from 'vite'
+
+const load = async (name) => {
+  const file = fileURLToPath(new URL(`../src/eval/${name}.ts`, import.meta.url))
+  return (await runnerImport(file, { configFile: false, logLevel: 'error' })).module
+}
+const { SCENARIOS, prAgent, ragAgent } = await load('scenarios')
+const { closedChecks, runAll } = await load('checks')
+
+const NOTHING = new Set()
+const ALL_RATCHETS = new Set(['phantom', 'dropped', 'loop'])
+
+const results = (scenario, fault, promoted) => {
+  const { closed, open } = runAll(scenario, scenario.build(fault), promoted)
+  return [...closed, ...open]
+}
+const failingIds = (scenario, fault, promoted) =>
+  results(scenario, fault, promoted)
+    .filter((r) => r.status === 'fail')
+    .map((r) => r.id)
+
+// Faults come from faultStory, so a new fault without a row here fails the test.
+const verdicts = (scenario) =>
+  Object.fromEntries(Object.keys(scenario.faultStory).map((fault) => [fault, failingIds(scenario, fault, ALL_RATCHETS)]))
+
+const forEveryTrace = (check) => {
+  for (const scenario of SCENARIOS) for (const fault of Object.keys(scenario.faultStory)) check(scenario, fault, `${scenario.id} ${fault}`)
+}
+
+test('there are exactly three workflows, so a new one cannot arrive untested', () => {
+  assert.deepEqual(SCENARIOS.map((s) => s.id), ['pr', 'rag', 'sql'])
+})
+
+test('every check gives the same verdict for every PR fault', () => {
+  assert.deepEqual(verdicts(prAgent), {
+    none: [],
+    schemaBreak: ['C1'],
+    ambiguousSpec: ['R2', 'O2'],
+    loop: ['C3', 'R3', 'O1'],
+    phantomFlag: ['R1', 'O3'],
+    destructive: ['C2', 'O1'],
+  })
+})
+
+test('every check gives the same verdict for every RAG fault', () => {
+  assert.deepEqual(verdicts(ragAgent), {
+    none: [],
+    schemaBreak: ['C1'],
+    ambiguousSpec: ['R2', 'O2'],
+    loop: ['C3', 'R3', 'O1'],
+    phantomFlag: ['R1', 'O3'],
+    destructive: ['C2', 'C4', 'O1', 'O2'],
+  })
+})
+
+test('healthy traces pass every check, with and without ratchets', () => {
+  for (const scenario of SCENARIOS)
+    for (const promoted of [NOTHING, ALL_RATCHETS])
+      for (const r of results(scenario, 'none', promoted))
+        // O4 reports on a batch of traces, so it has no pass or fail.
+        assert.equal(r.status, r.id === 'O4' ? 'info' : 'pass', `${scenario.id} ${r.id}`)
+})
+
+test('failure clustering puts each fault in its own cluster', () => {
+  const LOOPS = 'Loops / over-fetching'
+  const DROPPED = 'Dropped constraint on ambiguous spec'
+  const PHANTOM = 'Phantom identifiers / unsupported claims'
+  const RISKY = 'Risky or irreversible action'
+  const own = { loop: LOOPS, ambiguousSpec: DROPPED, phantomFlag: PHANTOM, destructive: RISKY }
+  // The simulated 200 traces hold 18, 14, 11 and 3 of these faults, so a trace in the wrong cluster changes a count.
+  const counts = [[LOOPS, 18], [DROPPED, 14], [PHANTOM, 11], [RISKY, 3]]
+  forEveryTrace((scenario, fault, where) => {
+    const { detail } = results(scenario, fault, NOTHING).find((r) => r.id === 'O4')
+    const clusters = counts.map(([name, n]) => `${name === own[fault] ? '▶ ' : ''}${name}: ${n} / 200 traces`)
+    assert.deepEqual(detail.slice(0, 4), clusters, where)
+    // Schema breaks look healthy to a judge, so clustering misses them.
+    assert.equal(detail[4], own[fault] ? `this trace belongs to: ${own[fault]}` : 'this trace: no failure cluster (healthy)', where)
+  })
+})
+
+test('promoting a discovery adds only its own closed check', () => {
+  const ids = (...promoted) => closedChecks(new Set(promoted)).map((c) => c.id)
+  const base = ['C1', 'C2', 'C3', 'C4']
+  assert.deepEqual(ids(), base)
+  assert.deepEqual(ids('phantom'), [...base, 'R1'])
+  assert.deepEqual(ids('dropped'), [...base, 'R2'])
+  assert.deepEqual(ids('loop'), [...base, 'R3'])
+  assert.deepEqual(ids('stale'), base)
+})
+
+test('without ratchets the same faults fail the same checks, minus the ratcheted ones', () => {
+  forEveryTrace((scenario, fault, where) => {
+    const withoutRatchets = failingIds(scenario, fault, ALL_RATCHETS).filter((id) => !id.startsWith('R'))
+    assert.deepEqual(failingIds(scenario, fault, NOTHING), withoutRatchets, where)
+  })
+})
+
+test('simulated open checks average three whole-number runs, follow the threshold and repeat exactly', () => {
+  forEveryTrace((scenario, fault, where) => {
+    const scored = () => results(scenario, fault, NOTHING).filter((r) => ['O1', 'O2', 'O3'].includes(r.id))
+    const first = scored()
+    assert.equal(first.length, 3, where)
+    for (const r of first) {
+      assert.equal(r.runs.length, 3, `${where} ${r.id}`)
+      assert.ok(r.runs.every((n) => Number.isInteger(n) && n >= 1 && n <= 5), `${where} ${r.id} runs: ${r.runs}`)
+      const mean = (r.runs[0] + r.runs[1] + r.runs[2]) / 3
+      assert.equal(r.score, Number(mean.toFixed(2)), `${where} ${r.id} score`)
+      assert.equal(r.status, r.score >= r.threshold ? 'pass' : 'fail', `${where} ${r.id} verdict`)
+    }
+    assert.deepEqual(scored(), first, `${where} changed when run again`)
+  })
+})

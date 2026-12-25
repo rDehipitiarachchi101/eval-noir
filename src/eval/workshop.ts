@@ -284,11 +284,21 @@ export function judgeScore(o: JudgeOutput, cfg: JudgeConfig, run = 0) {
   if (!cfg.ignoreLength && o.long) s += 0.8
   s += noise(o.id, run) * (cfg.evidence ? 0.15 : 0.55)
   s = Math.max(1, Math.min(5, s))
-  return { score: Math.round(s * 100) / 100, pass: s >= cfg.threshold }
+  const score = Math.round(s * 100) / 100
+  const pass = s >= cfg.threshold
+  // Rounding can lift a near miss up to the threshold (3.998 → 4.00). Show those cut to 3 places, so the fail makes sense.
+  const shown = !pass && score >= cfg.threshold ? (Math.floor(s * 1000) / 1000).toFixed(3) : score.toFixed(2)
+  return { score, pass, shown }
+}
+
+export interface Agreement {
+  agree: number
+  /** null when both sides use one and the same label throughout: chance agreement is then 100%, so kappa is 0/0 */
+  kappa: number | null
 }
 
 /** Agreement and Cohen's kappa between two pass/fail label sets. */
-export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]) {
+export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]): Agreement {
   const n = a.length
   if (!n) return { agree: 0, kappa: 0 }
   let same = 0
@@ -301,7 +311,7 @@ export function agreement(a: ('pass' | 'fail')[], b: ('pass' | 'fail')[]) {
   }
   const po = same / n
   const pe = (ap / n) * (bp / n) + (1 - ap / n) * (1 - bp / n)
-  return { agree: po, kappa: pe === 1 ? 1 : (po - pe) / (1 - pe) }
+  return { agree: po, kappa: pe === 1 ? null : (po - pe) / (1 - pe) }
 }
 
 /** Two kinds of right answer, counted separately. */

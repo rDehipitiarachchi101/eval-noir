@@ -22,6 +22,7 @@ import {
   sameSettings,
   suiteRuns,
   takeExam,
+  type Agreement,
   type Behaviour,
   type JudgeConfig,
   type JudgeCounts,
@@ -477,19 +478,19 @@ function CountTiles({ counts: n }: { counts: JudgeCounts }) {
   )
 }
 
-function AgreementTile({ label, value }: { label: string; value: { agree: number; kappa: number } }) {
+function AgreementTile({ label, value }: { label: string; value: Agreement }) {
   return (
     <div className="tile">
       <span>{label}</span>
       <b className="count">
         {Math.round(value.agree * OUTPUTS.length)} of {OUTPUTS.length}
       </b>
-      <em>κ {value.kappa.toFixed(2)}</em>
+      <em>{value.kappa === null ? 'κ – (only one label used)' : `κ ${value.kappa.toFixed(2)}`}</em>
     </div>
   )
 }
 
-function StepJudge({ st, up, judgeVsYou, labelled }: StepProps & { judgeVsYou: { agree: number; kappa: number; counts: JudgeCounts }; labelled: number }) {
+function StepJudge({ st, up, judgeVsYou, labelled }: StepProps & { judgeVsYou: Agreement & { counts: JudgeCounts }; labelled: number }) {
   const cfg = st.judge
   const setCfg = (p: Partial<JudgeConfig>) => up({ judge: { ...cfg, ...p } })
   const toggleCrit = (c: JudgeCriterion) => setCfg({ criteria: cfg.criteria.includes(c) ? cfg.criteria.filter((x) => x !== c) : [...cfg.criteria, c] })
@@ -550,7 +551,7 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
               <p className="o-text">{o.text}</p>
               {labelled === OUTPUTS.length && (
                 <div className="mini o-judge">
-                  judge {j.score.toFixed(2)} → <b className={j.pass ? 'ok' : 'no'}>{j.pass ? 'pass' : 'fail'}</b>
+                  judge {j.shown} → <b className={j.pass ? 'ok' : 'no'}>{j.pass ? 'pass' : 'fail'}</b>
                   {disagree && <span className="dis"> · disagrees with you</span>}
                   {st.showExpert && (
                     <span>
