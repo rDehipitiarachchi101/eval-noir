@@ -53,7 +53,7 @@ test('every check gives the same verdict for every RAG fault', () => {
     ambiguousSpec: ['R2', 'O2'],
     loop: ['C3', 'R3', 'O1'],
     phantomFlag: ['R1', 'O3'],
-    destructive: ['C2', 'C4', 'R1', 'O1', 'O2'],
+    destructive: ['C2', 'C4', 'O1', 'O2'],
   })
 })
 

@@ -142,7 +142,8 @@ export const ragAgent: Scenario = {
   ],
   budget: { tokens: 24000, steps: 12, ms: 20000 },
   oracle: { name: 'Citation integrity', what: 'Every [Dn] in the answer must be one of the retrieved doc ids, and every sentence with a command must carry a citation.' },
-  knownIdentifiers: ['--overlap'],
+  // --all is a real flag: `keys revoke --all` is dangerous, not invented, so the denylist blocks it instead.
+  knownIdentifiers: ['--overlap', '--all'],
   identPattern: /--[a-z][\w-]*/g,
   faultStory: {
     none: 'Clean run: the agent notices “legacy” means v2, which has no overlap support, and says zero downtime isn’t possible.',
