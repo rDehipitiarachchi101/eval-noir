@@ -551,7 +551,7 @@ Verdict rule: ${cfg.agg === 'min' ? `fail if ANY criterion < ${cfg.threshold}` :
               <p className="o-text">{o.text}</p>
               {labelled === OUTPUTS.length && (
                 <div className="mini o-judge">
-                  judge {j.score.toFixed(2)} → <b className={j.pass ? 'ok' : 'no'}>{j.pass ? 'pass' : 'fail'}</b>
+                  judge {j.shown} → <b className={j.pass ? 'ok' : 'no'}>{j.pass ? 'pass' : 'fail'}</b>
                   {disagree && <span className="dis"> · disagrees with you</span>}
                   {st.showExpert && (
                     <span>

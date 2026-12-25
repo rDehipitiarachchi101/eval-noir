@@ -102,6 +102,12 @@ test('kappa shows a dash when you and the judge both use only one label', () => 
   assert.match(page(oldSave), /<em>κ \d\.\d\d<\/em>/)
 })
 
+test('a near miss shows a third decimal instead of rounding up to the threshold', () => {
+  const html = page({ ...oldSave, judge: { ...DEFAULT_JUDGE, ignoreLength: true, threshold: 4 } })
+  assert.match(html, /judge 3\.998 → <b class="no">fail/)
+  assert.doesNotMatch(html, /judge 4\.00 → <b class="no">fail/)
+})
+
 test('step 4 needs the goal met and the exam taken', () => {
   const ticked = (save) => page(save).includes('✓</span><span class="st">Calibrate a judge')
   assert.equal(ticked(oldSave), false)

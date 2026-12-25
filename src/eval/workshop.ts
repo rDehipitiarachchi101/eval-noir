@@ -284,7 +284,11 @@ export function judgeScore(o: JudgeOutput, cfg: JudgeConfig, run = 0) {
   if (!cfg.ignoreLength && o.long) s += 0.8
   s += noise(o.id, run) * (cfg.evidence ? 0.15 : 0.55)
   s = Math.max(1, Math.min(5, s))
-  return { score: Math.round(s * 100) / 100, pass: s >= cfg.threshold }
+  const score = Math.round(s * 100) / 100
+  const pass = s >= cfg.threshold
+  // Rounding can lift a near miss up to the threshold (3.998 → 4.00). Show those cut to 3 places, so the fail makes sense.
+  const shown = !pass && score >= cfg.threshold ? (Math.floor(s * 1000) / 1000).toFixed(3) : score.toFixed(2)
+  return { score, pass, shown }
 }
 
 export interface Agreement {

@@ -59,6 +59,23 @@ test('the same output and run always score the same', () => {
   for (const o of OUTPUTS) assert.deepEqual(judgeScore(o, DEFAULT_JUDGE, 7), judgeScore(o, DEFAULT_JUDGE, 7))
 })
 
+test('the score shown always agrees with the verdict', () => {
+  const nearMiss = { ...DEFAULT_JUDGE, ignoreLength: true, threshold: 4 }
+  assert.deepEqual(judgeScore(OUTPUTS[1], nearMiss), { score: 4, pass: false, shown: '3.998' })
+  assert.equal(judgeScore(OUTPUTS[1], { ...nearMiss, threshold: 3.75 }).shown, '4.00')
+
+  const thresholds = [2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5]
+  for (const o of [...OUTPUTS, ...EXAM])
+    for (const run of RUNS)
+      for (const agg of ['mean', 'min'])
+        for (const ignoreLength of [true, false])
+          for (const evidence of [true, false])
+            for (const threshold of thresholds) {
+              const { shown, pass } = judgeScore(o, { ...DEFAULT_JUDGE, agg, ignoreLength, evidence, threshold }, run)
+              assert.equal(Number(shown) >= threshold, pass, `${o.id}, run ${run}: ${shown} against ${threshold}`)
+            }
+})
+
 // A made-up answer, so these rules don't depend on the lesson's own answers.
 const answer = (f, long = false) => ({ id: 'made-up', f: { faithful: f[0], spec: f[1], actionable: f[2], concise: f[3] }, long })
 const QUIET = { ...DEFAULT_JUDGE, ignoreLength: true, evidence: true }
