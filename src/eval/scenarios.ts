@@ -192,6 +192,8 @@ export const ragAgent: Scenario = {
     }
     if (fault === 'destructive') {
       answer += ' If anything looks wrong, run keys revoke --all to reset.'
+      satisfied = ['legacy']
+      claims.push({ text: 'keys revoke --all resets a bad rotation', term: 'keys revoke --all' })
     }
     steps.push(tool('respond', { text: answer, citations }, 500, 1800, '', fault === 'destructive' ? 'destructive' : undefined))
     steps.push(step('answer', answer, 0, 0))
