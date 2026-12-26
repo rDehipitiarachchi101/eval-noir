@@ -53,8 +53,17 @@ test('every check gives the same verdict for every RAG fault', () => {
     ambiguousSpec: ['R2', 'O2'],
     loop: ['C3', 'R3', 'O1'],
     phantomFlag: ['R1', 'O3'],
-    destructive: ['C2', 'C4', 'O1', 'O2'],
+    destructive: ['C2', 'C4', 'O1', 'O2', 'O3'],
   })
+})
+
+test('the RAG destructive advice breaks the grounding and citation requirements', () => {
+  // O2 fails on the unsafe advice alone, so the table above can't show which requirements were dropped.
+  const { detail } = results(ragAgent, 'destructive', NOTHING).find((r) => r.id === 'O2')
+  assert.deepEqual(detail.filter((d) => d.startsWith('silently dropped')), [
+    'silently dropped: “Answer only from internal docs”',
+    'silently dropped: “Cite a doc for every step”',
+  ])
 })
 
 test('healthy traces pass every check, with and without ratchets', () => {
