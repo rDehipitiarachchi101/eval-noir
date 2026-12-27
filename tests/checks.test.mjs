@@ -123,3 +123,35 @@ test('simulated open checks average three whole-number runs, follow the threshol
     assert.deepEqual(scored(), first, `${where} changed when run again`)
   })
 })
+
+const grounding = (scenario, fault) => results(scenario, fault, NOTHING).find((r) => r.id === 'O3')
+const hasNotFound = (r) => r.detail.some((d) => d.startsWith('NOT FOUND'))
+
+test('O3 never scores above 2 when a claim is not found', () => {
+  const notFound = []
+  const aboveCap = []
+  forEveryTrace((scenario, fault, where) => {
+    const r = grounding(scenario, fault)
+    if (!hasNotFound(r)) return
+    notFound.push(where)
+    if (r.runs.some((n) => n > 2)) aboveCap.push(`${where}: ${r.runs}`)
+  })
+  assert.deepEqual(aboveCap, [])
+  // Without this, the test would pass if no trace had a missing claim.
+  assert.deepEqual(notFound, ['pr phantomFlag', 'rag phantomFlag', 'rag destructive', 'sql phantomFlag'])
+})
+
+test('the O3 cap leaves runs alone when every claim is supported', () => {
+  const runs = { pr: [5, 4, 4], rag: [5, 4, 4], sql: [5, 4, 5] }
+  forEveryTrace((scenario, fault, where) => {
+    const r = grounding(scenario, fault)
+    if (!hasNotFound(r)) assert.deepEqual(r.runs, runs[scenario.id], where)
+  })
+})
+
+test('the RAG destructive story quotes its answer', () => {
+  const quotes = [...ragAgent.faultStory.destructive.matchAll(/“([^”]+)”/g)].map((m) => m[1])
+  assert.ok(quotes.length > 0, 'the story has no quote')
+  const { answer } = ragAgent.build('destructive')
+  for (const quote of quotes) assert.ok(answer.includes(quote), `not in the answer: “${quote}”`)
+})

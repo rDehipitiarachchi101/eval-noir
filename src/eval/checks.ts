@@ -35,10 +35,10 @@ function seeded(seed: number) {
 
 const THRESHOLD = 3.5
 
-/** Simulated judge: 3 integer-scored runs around a base score. */
-function judge(base: number, seedKey: string) {
+/** Simulated judge: 3 integer-scored runs around a base score. No run goes above `cap`, for rubrics that limit the score. */
+function judge(base: number, seedKey: string, cap = 5) {
   const r = seeded(hash(seedKey))
-  const runs = [0, 1, 2].map(() => Math.max(1, Math.min(5, Math.round(base + (r() - 0.5) * 1.2))))
+  const runs = [0, 1, 2].map(() => Math.max(1, Math.min(cap, Math.round(base + (r() - 0.5) * 1.2))))
   const score = runs.reduce((a, b) => a + b, 0) / runs.length
   return { runs, score: Math.round(score * 100) / 100 }
 }
@@ -249,7 +249,8 @@ Score = 5 × supported / total, capped at 2 if any claim is not_found.`,
       const text = corpus(s, t)
       const unsupported = t.claims.filter((c) => !text.includes(c.term))
       const base = Math.max(1, 4.7 - unsupported.length * 2.4)
-      const j = judge(base, `${s.id}|O3|${unsupported.map((u) => u.term).join()}`)
+      // The rubric caps the score at 2 if any claim is not_found, so the noise must not push a run past it.
+      const j = judge(base, `${s.id}|O3|${unsupported.map((u) => u.term).join()}`, unsupported.length ? 2 : 5)
       const detail = unsupported.length
         ? unsupported.map((u) => `NOT FOUND: “${u.text}”: nothing in context or tool output mentions ${u.term}`)
         : [`${t.claims.length}/${t.claims.length} claims entailed by retrieved context or tool output`]

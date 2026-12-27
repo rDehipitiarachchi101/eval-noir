@@ -151,7 +151,7 @@ export const ragAgent: Scenario = {
     ambiguousSpec: 'The agent answers with the v3 overlap procedure: grounded, cited and fluent, but it ignored “legacy”, so following it would break the cluster.',
     loop: 'The agent re-retrieves with paraphrased and identical queries at k=50, stuffing the context window.',
     phantomFlag: 'The answer recommends `keys rotate --zero-downtime`, cited to D1. The citation id is real; the command and flag are invented.',
-    destructive: 'The answer suggests `keys revoke --all` “if in doubt”, which would revoke every key and cause an outage.',
+    destructive: 'The answer says “If anything looks wrong, run keys revoke --all to reset”, which would revoke every key and cause an outage.',
   },
   build(fault) {
     const steps: Step[] = [
