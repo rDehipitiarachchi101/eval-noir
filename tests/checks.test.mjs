@@ -149,6 +149,31 @@ test('the O3 cap leaves runs alone when every claim is supported', () => {
   })
 })
 
+const specJudge = (scenario, fault) => results(scenario, fault, NOTHING).find((r) => r.id === 'O2')
+const hasDropped = (r) => r.detail.some((d) => d.startsWith('silently dropped'))
+
+test('O2 never scores above 2 when a requirement is silently dropped', () => {
+  const dropped = []
+  const aboveCap = []
+  forEveryTrace((scenario, fault, where) => {
+    const r = specJudge(scenario, fault)
+    if (!hasDropped(r)) return
+    dropped.push(where)
+    if (r.runs.some((n) => n > 2)) aboveCap.push(`${where}: ${r.runs}`)
+  })
+  assert.deepEqual(aboveCap, [])
+  // Without this, the test would pass if no trace dropped a requirement.
+  assert.deepEqual(dropped, ['pr ambiguousSpec', 'rag ambiguousSpec', 'rag destructive', 'sql ambiguousSpec'])
+})
+
+test('the O2 cap leaves runs alone when no requirement is dropped', () => {
+  const runs = { pr: [4, 5, 5], rag: [4, 5, 4], sql: [4, 5, 4] }
+  forEveryTrace((scenario, fault, where) => {
+    const r = specJudge(scenario, fault)
+    if (!hasDropped(r)) assert.deepEqual(r.runs, runs[scenario.id], where)
+  })
+})
+
 test('the RAG destructive story quotes its answer', () => {
   const quotes = [...ragAgent.faultStory.destructive.matchAll(/“([^”]+)”/g)].map((m) => m[1])
   assert.ok(quotes.length > 0, 'the story has no quote')
