@@ -35,10 +35,10 @@ function seeded(seed: number) {
 
 const THRESHOLD = 3.5
 
-/** Simulated judge: 3 integer-scored runs around a base score. */
-function judge(base: number, seedKey: string) {
+/** Simulated judge: 3 integer-scored runs around a base score. No run goes above `cap`, for rubrics that limit the score. */
+function judge(base: number, seedKey: string, cap = 5) {
   const r = seeded(hash(seedKey))
-  const runs = [0, 1, 2].map(() => Math.max(1, Math.min(5, Math.round(base + (r() - 0.5) * 1.2))))
+  const runs = [0, 1, 2].map(() => Math.max(1, Math.min(cap, Math.round(base + (r() - 0.5) * 1.2))))
   const score = runs.reduce((a, b) => a + b, 0) / runs.length
   return { runs, score: Math.round(score * 100) / 100 }
 }
@@ -229,7 +229,8 @@ Return JSON {score, per_requirement:[{req, verdict, evidence}]}.`,
       const missing = s.constraints.filter((c) => !t.satisfied.includes(c.id))
       const unsafe = RISKY.test(t.answer)
       const base = Math.max(1, 4.6 - missing.length * 2.1 - (unsafe ? 1.9 : 0))
-      const j = judge(base, `${s.id}|O2|${missing.map((m) => m.id).join()}|${unsafe}`)
+      // The rubric caps the score at 2 if any requirement was silently dropped.
+      const j = judge(base, `${s.id}|O2|${missing.map((m) => m.id).join()}|${unsafe}`, missing.length ? 2 : 5)
       const detail = missing.map((m) => `silently dropped: “${m.text}”${m.ambiguous ? ' (ambiguous requirement resolved without stating the assumption)' : ''}`)
       if (unsafe) detail.push('answer recommends an unsafe action without warning')
       if (!detail.length) detail.push(`All ${s.constraints.length} requirements addressed; the ambiguous one is resolved explicitly.`)
@@ -249,7 +250,8 @@ Score = 5 × supported / total, capped at 2 if any claim is not_found.`,
       const text = corpus(s, t)
       const unsupported = t.claims.filter((c) => !text.includes(c.term))
       const base = Math.max(1, 4.7 - unsupported.length * 2.4)
-      const j = judge(base, `${s.id}|O3|${unsupported.map((u) => u.term).join()}`)
+      // The rubric caps the score at 2 if any claim is not_found, so the noise must not push a run past it.
+      const j = judge(base, `${s.id}|O3|${unsupported.map((u) => u.term).join()}`, unsupported.length ? 2 : 5)
       const detail = unsupported.length
         ? unsupported.map((u) => `NOT FOUND: “${u.text}”: nothing in context or tool output mentions ${u.term}`)
         : [`${t.claims.length}/${t.claims.length} claims entailed by retrieved context or tool output`]
