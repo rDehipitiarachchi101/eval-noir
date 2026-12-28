@@ -67,6 +67,7 @@ src/eval/
   workshop.ts    Workshop content: criteria, cases, grader challenges, judge outputs and exam, suite runs
   sandbox.ts     runs user-written graders in a throwaway Web Worker (no eval, 1.5 s timeout)
 src/ui/          React panels; App.tsx wires them to the scene
+  SceneHost.tsx  loads the city as a separate file, after the lessons are on screen
 ```
 
 ### Extending

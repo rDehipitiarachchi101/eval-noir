@@ -50,11 +50,14 @@ export default function App() {
   const [glare, setGlare] = useState(() => load('evalnoir.glare') !== 'off')
   const [sim, setSim] = useState<SimState>(initialSim)
   const [wide, setWide] = useState(() => window.innerWidth > 900)
+  // the city loads after the lessons, so it can arrive late or not at all
+  const [cityReady, setCityReady] = useState(false)
   const scene = useRef<CityScene | null>(null)
   const labels = useRef(new Map<DistrictId, HTMLElement>())
   // latest display settings, applied when the scene (re)mounts
-  const settings = useRef({ motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide })
-  settings.current = { motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide }
+  const settings = useRef({ quality, motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide })
+  settings.current = { quality, motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide }
+  const highlight = useRef<Highlight>(null)
 
   const go = useCallback((id: DistrictId | null) => {
     setDistrict(id)
@@ -65,14 +68,17 @@ export default function App() {
   const onReady = useCallback(
     (s: CityScene | null) => {
       scene.current = s
+      setCityReady(!!s)
       if (!s) return
       for (const [id, el] of labels.current) s.setLabel(id, el)
+      s.setQuality(settings.current.quality)
       s.setMotion(settings.current.motion)
       s.setGrain(settings.current.grain)
       s.setRain(settings.current.rain)
       s.setReflections(settings.current.reflections)
       s.setGlare(settings.current.glare)
       s.setFrameShift(settings.current.shift)
+      s.setHighlight(highlight.current)
       s.focus(fromHash(), true)
     },
     [],
@@ -127,7 +133,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [go])
 
-  const onHighlight = useCallback((h: Highlight) => scene.current?.setHighlight(h), [])
+  const onHighlight = useCallback((h: Highlight) => {
+    highlight.current = h
+    scene.current?.setHighlight(h)
+  }, [])
   const onPromote = useCallback((id: string) => {
     setSim((s) => (s.promoted.includes(id) ? s : { ...s, promoted: [...s.promoted, id] }))
     scene.current?.pulse('foundry')
@@ -140,8 +149,8 @@ export default function App() {
     <div className={`app ${uiHidden ? 'ui-hidden' : ''} ${panelOpen ? 'panel-open' : 'panel-closed'}`}>
       <SceneHost onReady={onReady} onPick={go} />
 
-      {/* landmark labels, positioned every frame by CityScene.placeLabels() */}
-      <div className="labels" aria-hidden={uiHidden}>
+      {/* landmark labels, positioned every frame by CityScene.placeLabels(); hidden until there is a city to place them on */}
+      <div className="labels" hidden={!cityReady} aria-hidden={uiHidden}>
         {DISTRICTS.map((d) => (
           <button
             key={d.id}
