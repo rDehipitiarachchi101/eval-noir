@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { CityScene } from '../scene/CityScene'
 import type { DistrictId } from '../districts'
 
+type Props = { ready: boolean; onReady: (s: CityScene | null) => void; onPick: (id: DistrictId) => void }
+
 /**
  * Mounts the WebGL city and hands the imperative CityScene to the parent.
  * The import is dynamic so the 3D engine ships as its own file and the lessons
@@ -9,7 +11,7 @@ import type { DistrictId } from '../districts'
  * calling dispose(): StrictMode's dev double-mount and HMR then never leave a second
  * city, GPU resources or listeners behind.
  */
-export function SceneHost({ onReady, onPick }: { onReady: (s: CityScene | null) => void; onPick: (id: DistrictId) => void }) {
+export function SceneHost({ ready, onReady, onPick }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const pickRef = useRef(onPick)
   pickRef.current = onPick
@@ -57,9 +59,12 @@ export function SceneHost({ onReady, onPick }: { onReady: (s: CityScene | null) 
     }
   }, [])
 
+  // one message at a time: a failure replaces the loading note
+  const note = failed ?? (ready ? null : 'Loading the city…')
+
   return (
     <div className="scene" ref={ref}>
-      {failed && <div className="scene-fail">{failed}</div>}
+      {note && <div className="scene-note">{note}</div>}
     </div>
   )
 }

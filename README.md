@@ -79,3 +79,5 @@ src/ui/          React panels; App.tsx wires them to the scene
 - **Look**: grain/crush/vignette uniforms in `postfx.ts`; bloom strength/threshold in `makePostFX`; palette in the sky shader and `CityScene` lights.
 
 The open evals are simulated (deterministic features + seeded judge noise), so the app runs offline without API keys.
+
+The fonts (Limelight, IBM Plex Mono and IBM Plex Sans) are bundled with the app under the SIL Open Font License; the licences are in `public/licenses/`.
