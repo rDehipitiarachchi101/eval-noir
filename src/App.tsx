@@ -147,7 +147,7 @@ export default function App() {
 
   return (
     <div className={`app ${uiHidden ? 'ui-hidden' : ''} ${panelOpen ? 'panel-open' : 'panel-closed'}`}>
-      <SceneHost onReady={onReady} onPick={go} />
+      <SceneHost ready={cityReady} onReady={onReady} onPick={go} />
 
       {/* landmark labels, positioned every frame by CityScene.placeLabels(); hidden until there is a city to place them on */}
       <div className="labels" hidden={!cityReady} aria-hidden={uiHidden}>

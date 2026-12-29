@@ -77,9 +77,10 @@ pre {
 .city-canvas:active {
   cursor: grabbing;
 }
-.scene-fail {
+.scene-note {
   position: absolute;
   inset: auto 24px 120px 24px;
+  width: fit-content;
   max-width: 480px;
   padding: 14px 16px;
   border: 1px solid var(--line);
@@ -1728,6 +1729,10 @@ p.why {
   }
   .panel-closed .panel {
     transform: translateY(calc(100% + 90px));
+  }
+  /* sit above the open panel, which would cover it */
+  .scene-note {
+    bottom: calc(56vh + 92px);
   }
   .panel-open .dnav {
     left: 50%;
