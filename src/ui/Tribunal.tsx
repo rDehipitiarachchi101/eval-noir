@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CHALLENGES, type Verdict } from '../eval/challenges'
+import { loadSaved, store } from '../storage'
 import { Code, Kind } from './common'
 
 /** District IV: decision mode. Classify each failure mode, get the reasoning and an instrumentation sketch. */
@@ -12,30 +13,49 @@ const OPTIONS: { v: Verdict; label: string; key: string }[] = [
 
 type Mark = 'right' | 'partial' | 'wrong'
 
+interface Run {
+  /** position in CHALLENGES; one past the end shows the verdicts */
+  i: number
+  /** card id → answer, null until answered */
+  picks: Record<string, Verdict | null>
+}
+
+// bump the version if a card's meaning changes while its id stays the same
+const SAVED_RUN = 'evalnoir.tribunal.v1'
+const freshRun = (): Run => ({ i: 0, picks: Object.fromEntries(CHALLENGES.map((c) => [c.id, null])) })
+
+/** A save must match today's cards exactly, so one from an older set of cards starts fresh. */
+function isRun(v: unknown): v is Run {
+  if (typeof v !== 'object' || v === null) return false
+  const { i, picks } = v as Partial<Run>
+  if (!Number.isInteger(i) || i! < 0 || i! > CHALLENGES.length) return false
+  if (typeof picks !== 'object' || picks === null || Object.keys(picks).length !== CHALLENGES.length) return false
+  return CHALLENGES.every((c) => Object.hasOwn(picks, c.id) && (picks[c.id] === null || OPTIONS.some((o) => o.v === picks[c.id])))
+}
+
 export function Tribunal({ active }: { active: boolean }) {
-  const [i, setI] = useState(0)
-  const [picks, setPicks] = useState<(Verdict | null)[]>(() => CHALLENGES.map(() => null))
+  const [run, setRun] = useState<Run>(() => loadSaved(SAVED_RUN, isRun, freshRun))
+  useEffect(() => store(SAVED_RUN, JSON.stringify(run)), [run])
+  const { i, picks } = run
+  const setI = (n: number) => setRun((r) => ({ ...r, i: n }))
   const done = i >= CHALLENGES.length
   const card = CHALLENGES[Math.min(i, CHALLENGES.length - 1)]
-  const pick = picks[i] ?? null
+  const pick = done ? null : picks[card.id]
 
   const grade = (k: number): Mark | null => {
-    const p = picks[k]
-    if (!p) return null
     const c = CHALLENGES[k]
+    const p = picks[c.id]
+    if (!p) return null
     return p === c.answer ? 'right' : c.accept?.includes(p) ? 'partial' : 'wrong'
   }
-  const score = picks.reduce((a, _, k) => a + (grade(k) === 'right' ? 1 : grade(k) === 'partial' ? 0.5 : 0), 0)
+  const score = CHALLENGES.reduce((a, _, k) => a + (grade(k) === 'right' ? 1 : grade(k) === 'partial' ? 0.5 : 0), 0)
 
   const choose = (v: Verdict) => {
     if (pick || done) return
-    setPicks((ps) => ps.map((x, k) => (k === i ? v : x)))
+    setRun((r) => ({ ...r, picks: { ...r.picks, [card.id]: v } }))
   }
-  const next = () => setI((n) => Math.min(CHALLENGES.length, n + 1))
-  const restart = () => {
-    setPicks(CHALLENGES.map(() => null))
-    setI(0)
-  }
+  const next = () => setRun((r) => ({ ...r, i: Math.min(CHALLENGES.length, r.i + 1) }))
+  const restart = () => setRun(freshRun())
 
   // keyboard: C / O / B to answer, N or Enter for the next case (only while this district is open)
   useEffect(() => {
@@ -63,7 +83,7 @@ export function Tribunal({ active }: { active: boolean }) {
                 <span className="rv-prompt">{c.prompt}</span>
                 <span className="rv-ans">
                   <Kind kind={c.answer} />
-                  {picks[k] !== c.answer && picks[k] && <span className="rv-you">you: {picks[k]}</span>}
+                  {picks[c.id] !== c.answer && picks[c.id] && <span className="rv-you">you: {picks[c.id]}</span>}
                 </span>
               </button>
             </li>
@@ -133,6 +153,10 @@ export function Tribunal({ active }: { active: boolean }) {
           </div>
         </div>
       )}
+
+      <button type="button" className="linkish" onClick={restart}>
+        Start the Tribunal over
+      </button>
     </div>
   )
 }
