@@ -64,7 +64,9 @@ export function Tribunal({ active }: { active: boolean }) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey) return
       const o = OPTIONS.find((x) => x.key === e.key.toLowerCase())
       if (o) choose(o.v)
-      if ((e.key === 'n' || e.key === 'Enter') && pick) next()
+      // Enter already clicks a focused button; moving on as well would skip a card or undo the click
+      const onButton = e.target instanceof Element && e.target.closest('.district button:not(:disabled)')
+      if ((e.key === 'n' || (e.key === 'Enter' && !onButton)) && pick) next()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
