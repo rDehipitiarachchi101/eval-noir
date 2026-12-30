@@ -7,7 +7,8 @@ import { Tribunal } from './ui/Tribunal'
 import { Foundry } from './ui/Foundry'
 import { DISTRICTS, type DistrictId } from './districts'
 import type { CityScene, Highlight, Quality } from './scene/CityScene'
-import { initialSim, type SimState } from './eval/ratchet'
+import { initialSim, isSimState, type SimState } from './eval/ratchet'
+import { load, loadSaved, store } from './storage'
 
 const ids = DISTRICTS.map((d) => d.id) as string[]
 const fromHash = (): DistrictId | null => {
@@ -15,21 +16,8 @@ const fromHash = (): DistrictId | null => {
   return ids.includes(h) ? (h as DistrictId) : null
 }
 
-function store(key: string, v: string) {
-  try {
-    localStorage.setItem(key, v)
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-function load(key: string) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
+// bump the version if the simulation rules change while the cluster ids stay the same
+const SAVED_SIM = 'evalnoir.foundry.v1'
 
 export default function App() {
   const [district, setDistrict] = useState<DistrictId | null>(fromHash)
@@ -42,13 +30,13 @@ export default function App() {
       return 'high'
     }
   })
-  const [motion, setMotion] = useState(true)
-  const [grain, setGrain] = useState(true)
-  const [rain, setRain] = useState(true)
-  // comfort settings, remembered between visits
+  // display settings, remembered between visits; anything but 'off' means on
+  const [motion, setMotion] = useState(() => load('evalnoir.motion') !== 'off')
+  const [grain, setGrain] = useState(() => load('evalnoir.grain') !== 'off')
+  const [rain, setRain] = useState(() => load('evalnoir.rain') !== 'off')
   const [reflections, setReflections] = useState(() => load('evalnoir.reflections') !== 'off')
   const [glare, setGlare] = useState(() => load('evalnoir.glare') !== 'off')
-  const [sim, setSim] = useState<SimState>(initialSim)
+  const [sim, setSim] = useState<SimState>(() => loadSaved(SAVED_SIM, isSimState, initialSim))
   const [wide, setWide] = useState(() => window.innerWidth > 900)
   // the city loads after the lessons, so it can arrive late or not at all
   const [cityReady, setCityReady] = useState(false)
@@ -106,9 +94,18 @@ export default function App() {
     scene.current?.setQuality(quality)
     store('evalnoir.quality', quality)
   }, [quality])
-  useEffect(() => scene.current?.setMotion(motion), [motion])
-  useEffect(() => scene.current?.setGrain(grain), [grain])
-  useEffect(() => scene.current?.setRain(rain), [rain])
+  useEffect(() => {
+    scene.current?.setMotion(motion)
+    store('evalnoir.motion', motion ? 'on' : 'off')
+  }, [motion])
+  useEffect(() => {
+    scene.current?.setGrain(grain)
+    store('evalnoir.grain', grain ? 'on' : 'off')
+  }, [grain])
+  useEffect(() => {
+    scene.current?.setRain(rain)
+    store('evalnoir.rain', rain ? 'on' : 'off')
+  }, [rain])
   useEffect(() => {
     scene.current?.setReflections(reflections)
     store('evalnoir.reflections', reflections ? 'on' : 'off')
@@ -117,6 +114,8 @@ export default function App() {
     scene.current?.setGlare(glare)
     store('evalnoir.glare', glare ? 'on' : 'off')
   }, [glare])
+
+  useEffect(() => store(SAVED_SIM, JSON.stringify(sim)), [sim])
 
   // global keys: 0–4 districts, H hide UI, Esc collapse panel
   useEffect(() => {

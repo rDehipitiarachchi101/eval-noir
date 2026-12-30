@@ -27,7 +27,7 @@ npm run build   # static site in dist/ (relative paths, host anywhere)
 5. **Run & triage**: your whole suite over 40 agent runs; find gaps and decide fix vs ratchet vs keep open.
 6. **Ship it**: criteria, dataset, graders, judge config and a CI workflow, generated from your choices.
 
-Progress is saved in localStorage.
+Progress in the Workshop, the Tribunal and the Foundry is saved in `localStorage`. Each has a way to start over.
 
 Keys: `1`–`5` districts, `0` overview, `H` hide UI, `Esc` collapse panel. In the Tribunal, `C` / `O` / `B` answer and `N` goes to the next case.
 
@@ -36,7 +36,7 @@ Keys: `1`–`5` districts, `0` overview, `H` hide UI, `Esc` collapse panel. In t
 The top bar has toggles for **quality** (pixel ratio and MSAA), **grain**, **rain**
 (umbrellas close when it stops), **reflections** (wet streets and glossy cars, plazas
 and umbrellas go matte), **glare** (the bloom halo around lights and neon) and
-**motion**. Quality, reflections and glare are remembered in `localStorage`.
+**motion**. All six are remembered in `localStorage`.
 `prefers-reduced-motion` slows the city down automatically.
 
 ## Code map
@@ -66,6 +66,7 @@ src/eval/
   ratchet.ts     Foundry simulation
   workshop.ts    Workshop content: criteria, cases, grader challenges, judge outputs and exam, suite runs
   sandbox.ts     runs user-written graders in a throwaway Web Worker (no eval, 1.5 s timeout)
+src/storage.ts   reads and writes localStorage; bad saves become a fresh start
 src/ui/          React panels; App.tsx wires them to the scene
   SceneHost.tsx  loads the city as a separate file, after the lessons are on screen
 ```
