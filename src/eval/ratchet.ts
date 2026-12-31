@@ -12,6 +12,7 @@
  * The numbers are illustrative but keep the right shape: open evals find
  * things, closed evals keep them fixed, and the two budgets trade off.
  */
+import { isObject, isWhole } from '../storage'
 
 export interface Cluster {
   id: string
@@ -109,8 +110,6 @@ export const MAX_WEEKS = 12
 
 export const initialSim = (): SimState => ({ week: 0, sampling: 0.05, discovered: {}, promoted: [], history: [] })
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isWhole = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
 const isAmount = (v: unknown) => Number.isFinite(v) && (v as number) >= 0
 
 /** Whether a saved run can be loaded: the page would crash or show nonsense on a broken or outdated one. */

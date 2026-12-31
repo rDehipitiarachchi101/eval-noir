@@ -16,13 +16,21 @@ export function load(key: string) {
   }
 }
 
+/** Saved JSON of any shape, or null if it is missing, broken or blocked. */
+export function readSaved(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
 /** Saved JSON if it passes `isValid`; otherwise (missing, broken, outdated or blocked) a fresh start. */
 export function loadSaved<T>(key: string, isValid: (v: unknown) => v is T, fresh: () => T): T {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (isValid(saved)) return saved
-  } catch {
-    /* storage unavailable or not JSON */
-  }
-  return fresh()
+  const saved = readSaved(key)
+  return isValid(saved) ? saved : fresh()
 }
+
+/* Checks for the parts of a save. */
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const isWhole = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max

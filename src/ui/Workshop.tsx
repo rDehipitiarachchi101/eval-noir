@@ -27,9 +27,10 @@ import {
   type JudgeConfig,
   type JudgeCounts,
   type JudgeCriterion,
-  type TriageAction,
 } from '../eval/workshop'
 import { runGrader, type GradeResult } from '../eval/sandbox'
+import { initial, restore, type Metrics, type WS } from '../eval/workshopSave'
+import { readSaved, store } from '../storage'
 import { Code, Kind, Section } from './common'
 
 /**
@@ -38,66 +39,7 @@ import { Code, Kind, Section } from './common'
  * All progress is kept in localStorage so a reload doesn't lose your work.
  */
 
-type Label = 'pass' | 'fail'
-interface Metrics {
-  tp: number
-  fp: number
-  fn: number
-  tn: number
-  errors: number
-}
-interface WS {
-  step: number
-  criteria: string[]
-  criteriaChecked: boolean
-  cases: Record<string, Behaviour | ''>
-  casesChecked: boolean
-  code: { A: string; B: string }
-  tab: 'A' | 'B'
-  graded: { A?: Metrics; B?: Metrics }
-  judge: JudgeConfig
-  myLabels: Record<string, Label>
-  judgeRun: number
-  showExpert: boolean
-  /** judge settings used for the final exam: the first attempt, then the latest retake */
-  exam: JudgeConfig[]
-  /** the exam was taken before starting over, so its answers are no longer new */
-  examSeen: boolean
-  triage: Record<string, TriageAction>
-  triageChecked: boolean
-  shipped: boolean
-}
-
 const KEY = 'evalnoir.workshop.v1'
-const initial = (): WS => ({
-  step: 0,
-  criteria: [],
-  criteriaChecked: false,
-  cases: {},
-  casesChecked: false,
-  code: { A: CHALLENGES[0].starter, B: CHALLENGES[1].starter },
-  tab: 'A',
-  graded: {},
-  judge: DEFAULT_JUDGE,
-  myLabels: {},
-  judgeRun: 0,
-  showExpert: false,
-  exam: [],
-  examSeen: false,
-  triage: {},
-  triageChecked: false,
-  shipped: false,
-})
-
-function load(): WS {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial(), ...JSON.parse(raw) }
-  } catch {
-    /* storage unavailable or corrupt */
-  }
-  return initial()
-}
 
 const STEPS = ['Define success', 'Build the dataset', 'Write closed graders', 'Calibrate a judge', 'Run & triage', 'Ship it']
 
@@ -117,16 +59,10 @@ const metricsOf = (results: GradeResult[], bad: boolean[]): Metrics => {
 }
 
 export function Workshop() {
-  const [st, setSt] = useState<WS>(load)
+  const [st, setSt] = useState<WS>(() => restore(readSaved(KEY)))
   const up = (patch: Partial<WS>) => setSt((s) => ({ ...s, ...patch }))
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(st))
-    } catch {
-      /* ignore */
-    }
-  }, [st])
+  useEffect(() => store(KEY, JSON.stringify(st)), [st])
 
   // bring the step into view when it changes (the panel may be a short bottom sheet)
   const stepperRef = useRef<HTMLOListElement>(null)
