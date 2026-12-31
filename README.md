@@ -65,8 +65,9 @@ src/eval/
   challenges.ts  Tribunal cards
   ratchet.ts     Foundry simulation
   workshop.ts    Workshop content: criteria, cases, grader challenges, judge outputs and exam, suite runs
+  workshopSave.ts  Workshop progress: a damaged save keeps its good parts, such as the visitor's code
   sandbox.ts     runs user-written graders in a throwaway Web Worker (no eval, 1.5 s timeout)
-src/storage.ts   reads and writes localStorage; bad saves become a fresh start
+src/storage.ts   reads and writes localStorage; bad Tribunal and Foundry saves become a fresh start
 src/ui/          React panels; App.tsx wires them to the scene
   SceneHost.tsx  loads the city as a separate file, after the lessons are on screen
 ```
