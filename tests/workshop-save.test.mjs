@@ -92,6 +92,8 @@ test('older saves keep their step and work, and get the missing fields', () => {
 
 test('criteria: null no longer blanks the page, and the code survives', () => {
   const save = { ...FULL, criteria: null, tab: 'A' }
+  // Steps 1 and 6 read the criteria, so those are the ones that used to crash.
+  assert.ok(page({ ...save, step: 0 }, App).includes(HEADINGS[0]))
   const html = page(save, App)
   assert.ok(html.includes(HEADINGS[2]))
   assert.match(html, /<textarea[^>]*>[^<]*my own A/)
