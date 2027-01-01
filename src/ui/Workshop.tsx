@@ -282,8 +282,14 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
   const ch = CHALLENGES.find((c) => c.id === st.tab)!
   const [res, setRes] = useState<{ results?: GradeResult[]; error?: string } | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => setRes(null), [st.tab])
 
+  // each challenge has its own traces, so drop the results in the same update that changes the
+  // tab: drawing one challenge's results against another's traces crashes
+  const openTab = (id: WS['tab']) => {
+    if (id === st.tab) return
+    up({ tab: id })
+    setRes(null)
+  }
   const run = async () => {
     setBusy(true)
     const r = await runGrader(st.code[st.tab], ch.traces)
@@ -316,7 +322,7 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
       </p>
       <div className="tabs" role="tablist">
         {CHALLENGES.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => up({ tab: c.id })}>
+          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => openTab(c.id)}>
             {c.id} · {c.title} {st.graded[c.id] && (st.graded[c.id]!.fp + st.graded[c.id]!.fn === 0 ? '✓' : '')}
           </button>
         ))}
