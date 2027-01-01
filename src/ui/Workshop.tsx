@@ -715,7 +715,7 @@ interface SuiteReport {
 }
 
 function StepRun({ st, up }: StepProps) {
-  const runs = useMemo(suiteRuns, [])
+  const runs = useMemo(() => suiteRuns(), [])
   const [rep, setRep] = useState<SuiteReport | null>(null)
   const [busy, setBusy] = useState(false)
 
