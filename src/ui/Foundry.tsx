@@ -17,16 +17,14 @@ const STAGES = [
 
 export function Foundry({ sim, setSim, onPromote }: { sim: SimState; setSim: (f: (s: SimState) => SimState) => void; onPromote: (id: string) => void }) {
   const [auto, setAuto] = useState(false)
+  // stops by itself at the last week; only Reset goes back a week, and it turns auto off
+  const running = auto && sim.week < MAX_WEEKS
 
   useEffect(() => {
-    if (!auto) return
-    if (sim.week >= MAX_WEEKS) {
-      setAuto(false)
-      return
-    }
+    if (!running) return
     const t = setTimeout(() => setSim(advanceWeek), 1100)
     return () => clearTimeout(t)
-  }, [auto, sim.week, setSim])
+  }, [running, sim.week, setSim])
 
   const last = sim.history[sim.history.length - 1]
   const peak = Math.max(30, ...sim.history.map((h) => h.escaped))
@@ -63,8 +61,8 @@ export function Foundry({ sim, setSim, onPromote }: { sim: SimState; setSim: (f:
             <button type="button" className="primary" disabled={sim.week >= MAX_WEEKS} onClick={() => setSim(advanceWeek)}>
               Advance a week
             </button>
-            <button type="button" className="ghost" disabled={sim.week >= MAX_WEEKS} onClick={() => setAuto(!auto)} aria-pressed={auto}>
-              {auto ? 'Pause' : 'Auto-run'}
+            <button type="button" className="ghost" disabled={sim.week >= MAX_WEEKS} onClick={() => setAuto(!running)} aria-pressed={running}>
+              {running ? 'Pause' : 'Auto-run'}
             </button>
             <button type="button" className="ghost" onClick={() => { setAuto(false); setSim(() => initialSim()) }}>
               Reset

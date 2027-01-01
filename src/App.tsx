@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SceneHost } from './ui/SceneHost'
 import { Concepts } from './ui/Concepts'
 import { Lab } from './ui/Lab'
@@ -43,8 +43,11 @@ export default function App() {
   const scene = useRef<CityScene | null>(null)
   const labels = useRef(new Map<DistrictId, HTMLElement>())
   // latest display settings, applied when the scene (re)mounts
-  const settings = useRef({ quality, motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide })
-  settings.current = { quality, motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide }
+  const display = { quality, motion, grain, rain, reflections, glare, shift: panelOpen && !uiHidden && wide }
+  const settings = useRef(display)
+  useLayoutEffect(() => {
+    settings.current = display
+  })
   const highlight = useRef<Highlight>(null)
 
   const go = useCallback((id: DistrictId | null) => {

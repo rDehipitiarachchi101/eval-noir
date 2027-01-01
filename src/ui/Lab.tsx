@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from 'react'
 import { SCENARIOS } from '../eval/scenarios'
 import { closedChecks, OPEN_CHECKS, runAll } from '../eval/checks'
 import type { CheckDef, CheckResult, FaultId, Step } from '../eval/types'
-import { Code, Kind, Section, Status, fmtMs, fmtUsd } from './common'
+import { Code, Kind, Section, Status } from './common'
+import { fmtMs, fmtUsd } from './format'
 
 /** District III: pick a workflow, inject a fault, inspect the trace, run both eval families. */
 

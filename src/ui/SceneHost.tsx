@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CityScene } from '../scene/CityScene'
 import type { DistrictId } from '../districts'
 
@@ -14,10 +14,14 @@ type Props = { ready: boolean; onReady: (s: CityScene | null) => void; onPick: (
 export function SceneHost({ ready, onReady, onPick }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const pickRef = useRef(onPick)
-  pickRef.current = onPick
   const readyRef = useRef(onReady)
-  readyRef.current = onReady
   const [failed, setFailed] = useState<string | null>(null)
+
+  // keep the latest callbacks without listing them as deps below, which would rebuild the city
+  useLayoutEffect(() => {
+    pickRef.current = onPick
+    readyRef.current = onReady
+  })
 
   useEffect(() => {
     const el = ref.current!
