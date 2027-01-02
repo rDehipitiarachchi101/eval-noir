@@ -3,6 +3,7 @@
  * A bad part is reset or dropped on its own, so it never costs the visitor the code they wrote.
  */
 import { isObject, isWhole } from '../storage'
+import type { GradeResult, GraderRun } from './sandbox'
 import {
   BEHAVIOURS,
   CASES,
@@ -67,6 +68,26 @@ export const initial = (): WS => ({
   triageChecked: false,
   shipped: false,
 })
+
+export const metricsOf = (results: GradeResult[], bad: boolean[]): Metrics => {
+  const m: Metrics = { tp: 0, fp: 0, fn: 0, tn: 0, errors: 0 }
+  results.forEach((r, i) => {
+    if (r.error || r.pass === undefined) return void m.errors++
+    const flagged = !r.pass
+    if (flagged && bad[i]) m.tp++
+    else if (flagged && !bad[i]) m.fp++
+    else if (!flagged && bad[i]) m.fn++
+    else m.tn++
+  })
+  return m
+}
+
+/** A run that fails before grading anything has no score, so the grader's earlier one goes too. */
+export function recordRun(s: WS, id: WS['tab'], run: GraderRun): WS {
+  const { traces } = CHALLENGES.find((c) => c.id === id)!
+  const score = run.results && metricsOf(run.results, traces.map((t) => t.bad))
+  return { ...s, graded: { ...s.graded, [id]: score } }
+}
 
 const LAST_STEP = 5
 const idsOf = <T extends string>(items: readonly { id: T }[]) => items.map((x) => x.id)

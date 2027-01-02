@@ -14,7 +14,13 @@ export interface GradeResult {
   error?: string
 }
 
-export function runGrader(src: string, traces: GraderTrace[], timeoutMs = 1500): Promise<{ results?: GradeResult[]; error?: string }> {
+/** `error` means the grader couldn't run at all; an error on one trace is in that trace's result. */
+export interface GraderRun {
+  results?: GradeResult[]
+  error?: string
+}
+
+export function runGrader(src: string, traces: GraderTrace[], timeoutMs = 1500): Promise<GraderRun> {
   const body = `${src}
 ;self.onmessage = (e) => {
   if (typeof grade !== 'function') { self.postMessage({ error: 'Define a function named grade(trace).' }); return }
@@ -32,7 +38,7 @@ export function runGrader(src: string, traces: GraderTrace[], timeoutMs = 1500):
   const url = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }))
   return new Promise((resolve) => {
     let worker: Worker
-    const done = (v: { results?: GradeResult[]; error?: string }) => {
+    const done = (v: GraderRun) => {
       clearTimeout(timer)
       worker?.terminate()
       URL.revokeObjectURL(url)
