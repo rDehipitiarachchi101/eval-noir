@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { runnerImport } from 'vite'
 
 const load = async (path) => (await runnerImport(fileURLToPath(new URL(path, import.meta.url)), { configFile: false, logLevel: 'error' })).module
-const { initial, restore } = await load('../src/eval/workshopSave.ts')
+const { initial, recordRun, restore } = await load('../src/eval/workshopSave.ts')
+const { CHALLENGES } = await load('../src/eval/workshop.ts')
 const { Workshop } = await load('../src/ui/Workshop.tsx')
 const { default: App } = await load('../src/App.tsx')
 
@@ -128,6 +129,42 @@ test('one bad value never breaks a step or touches the rest of the save', () => 
       }
     }
   }
+})
+
+// A missing match throws, so a renamed label can't pass as "no ✓".
+const mark = (html, pattern) => html.match(pattern)[1].trim()
+const ticks = (html) => ({
+  A: mark(html, />A · No writes([^<]*)</),
+  B: mark(html, />B · Internal accounts excluded([^<]*)</),
+  step: mark(html, /<span class="sn">([^<]*)<\/span><span class="st">Write closed graders</),
+})
+
+test('a grader with errors gets no ✓ and does not finish the step', async (t) => {
+  const score = (tp, fp, fn, tn, errors = 0) => ({ tp, fp, fn, tn, errors })
+  const A = score(7, 0, 0, 5)
+  const rows = [
+    ['a correct A and the best static B finish the step', A, score(5, 0, 1, 4), 'A', true],
+    ['a perfect B gets its own ✓', A, score(6, 0, 0, 4), 'AB', true],
+    ['B with an error on every trace', A, score(0, 0, 0, 0, 10), 'A', false],
+    ['A with one error', score(7, 0, 0, 4, 1), score(5, 0, 1, 4), '', false],
+    ["B's allowed mistake does not cover an error", A, score(6, 0, 0, 3, 1), 'A', false],
+    ['B with two mistakes', A, score(4, 0, 2, 4), 'A', false],
+  ]
+  for (const [label, a, b, tabs, step] of rows) {
+    await t.test(label, () => {
+      const html = page({ ...FULL, graded: { A: a, B: b } })
+      assert.deepEqual(ticks(html), { A: tabs.includes('A') ? '✓' : '', B: tabs.includes('B') ? '✓' : '', step: step ? '✓' : '3' })
+    })
+  }
+})
+
+test('a run that fails outright takes back the ✓ that grader had', () => {
+  const perfect = (id) => ({ results: CHALLENGES.find((c) => c.id === id).traces.map((t) => ({ pass: !t.bad })) })
+  const passed = recordRun(recordRun({ ...FULL, graded: {} }, 'A', perfect('A')), 'B', perfect('B'))
+  assert.deepEqual(ticks(page(passed)), { A: '✓', B: '✓', step: '✓' })
+  const failed = { error: 'Define a function named grade(trace).' }
+  assert.deepEqual(ticks(page(recordRun(passed, 'A', failed))), { A: '', B: '✓', step: '3' })
+  assert.deepEqual(ticks(page(recordRun(passed, 'B', failed))), { A: '✓', B: '', step: '3' })
 })
 
 test('a step outside the Workshop opens the first one', () => {

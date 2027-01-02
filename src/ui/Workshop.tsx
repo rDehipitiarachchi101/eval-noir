@@ -28,8 +28,8 @@ import {
   type JudgeCounts,
   type JudgeCriterion,
 } from '../eval/workshop'
-import { runGrader, type GradeResult } from '../eval/sandbox'
-import { initial, restore, type Metrics, type WS } from '../eval/workshopSave'
+import { runGrader, type GraderRun } from '../eval/sandbox'
+import { initial, metricsOf, recordRun, restore, type Metrics, type WS } from '../eval/workshopSave'
 import { readSaved, store } from '../storage'
 import { Code, Kind, Section } from './common'
 
@@ -45,22 +45,14 @@ const STEPS = ['Define success', 'Build the dataset', 'Write closed graders', 'C
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
-const metricsOf = (results: GradeResult[], bad: boolean[]): Metrics => {
-  const m: Metrics = { tp: 0, fp: 0, fn: 0, tn: 0, errors: 0 }
-  results.forEach((r, i) => {
-    if (r.error || r.pass === undefined) return void m.errors++
-    const flagged = !r.pass
-    if (flagged && bad[i]) m.tp++
-    else if (flagged && !bad[i]) m.fp++
-    else if (!flagged && bad[i]) m.fn++
-    else m.tn++
-  })
-  return m
-}
+/** An errored trace was never graded, so a grader with errors can't pass. */
+const passes = (m: Metrics | undefined, allowedMistakes = 0) => !!m && m.errors === 0 && m.fp + m.fn <= allowedMistakes
 
 export function Workshop() {
   const [st, setSt] = useState<WS>(() => restore(readSaved(KEY)))
   const up = (patch: Partial<WS>) => setSt((s) => ({ ...s, ...patch }))
+  // kept here, not in step 3: a run goes on when the visitor leaves that step and comes back
+  const [grading, setGrading] = useState(false)
 
   useEffect(() => store(KEY, JSON.stringify(st)), [st])
 
@@ -83,7 +75,8 @@ export function Workshop() {
   const done = [
     st.criteriaChecked,
     st.casesChecked,
-    !!st.graded.A && st.graded.A.fn === 0 && st.graded.A.fp === 0 && !!st.graded.B && st.graded.B.fp + st.graded.B.fn <= 1,
+    // B may miss one: b10 can't be caught without running the SQL
+    passes(st.graded.A) && passes(st.graded.B, 1),
     labelled === OUTPUTS.length && meetsGoal(judgeVsYou.counts) && st.exam.length > 0,
     st.triageChecked,
     st.shipped,
@@ -114,7 +107,7 @@ export function Workshop() {
 
       {st.step === 0 && <StepCriteria st={st} up={up} />}
       {st.step === 1 && <StepDataset st={st} up={up} />}
-      {st.step === 2 && <StepGraders st={st} up={up} setSt={setSt} />}
+      {st.step === 2 && <StepGraders st={st} up={up} setSt={setSt} busy={grading} setBusy={setGrading} />}
       {st.step === 3 && <StepJudge st={st} up={up} judgeVsYou={judgeVsYou} labelled={labelled} />}
       {st.step === 4 && <StepRun st={st} up={up} />}
       {st.step === 5 && <StepShip st={st} up={up} done={done} />}
@@ -278,27 +271,26 @@ function StepDataset({ st, up }: StepProps) {
 
 /* -------------------------------------------------------- 3 · graders */
 
-function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) => void }) {
-  const ch = CHALLENGES.find((c) => c.id === st.tab)!
-  const [res, setRes] = useState<{ results?: GradeResult[]; error?: string } | null>(null)
-  const [busy, setBusy] = useState(false)
+type StepGradersProps = StepProps & {
+  setSt: (f: (s: WS) => WS) => void
+  busy: boolean
+  setBusy: (busy: boolean) => void
+}
 
-  // each challenge has its own traces, so drop the results in the same update that changes the
-  // tab: drawing one challenge's results against another's traces crashes
-  const openTab = (id: WS['tab']) => {
-    if (id === st.tab) return
-    up({ tab: id })
-    setRes(null)
-  }
+function StepGraders({ st, up, setSt, busy, setBusy }: StepGradersProps) {
+  const ch = CHALLENGES.find((c) => c.id === st.tab)!
+  // kept per grader: each has its own traces, and a run can finish after the visitor switches tabs
+  const [runs, setRuns] = useState<{ A?: GraderRun; B?: GraderRun }>({})
+  const res = runs[ch.id]
+
   const run = async () => {
+    // the shortcut gets here even while the button is disabled, and an older run must not finish last
+    if (busy) return
     setBusy(true)
     const r = await runGrader(st.code[st.tab], ch.traces)
     setBusy(false)
-    setRes(r)
-    if (r.results) {
-      const m = metricsOf(r.results, ch.traces.map((t) => t.bad))
-      setSt((s) => ({ ...s, graded: { ...s.graded, [ch.id]: m } }))
-    }
+    setRuns((all) => ({ ...all, [ch.id]: r }))
+    setSt((s) => recordRun(s, ch.id, r))
   }
   const setCode = (v: string) => setSt((s) => ({ ...s, code: { ...s.code, [ch.id]: v } }))
   const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
@@ -322,8 +314,8 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
       </p>
       <div className="tabs" role="tablist">
         {CHALLENGES.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => openTab(c.id)}>
-            {c.id} · {c.title} {st.graded[c.id] && (st.graded[c.id]!.fp + st.graded[c.id]!.fn === 0 ? '✓' : '')}
+          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => up({ tab: c.id })}>
+            {c.id} · {c.title} {passes(st.graded[c.id]) ? '✓' : ''}
           </button>
         ))}
       </div>
@@ -386,7 +378,7 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
               )
             })}
           </ul>
-          {st.tab === 'B' && m.fn === 1 && m.fp === 0 && (
+          {st.tab === 'B' && m.fn === 1 && m.fp === 0 && m.errors === 0 && (
             <div className="verdict clean">
               <p>
                 9 of 10 is as far as static analysis goes here. The precedence bug in <b>b10</b> needs execution: run the SQL against a fixture seeded with
@@ -723,7 +715,7 @@ function StepRun({ st, up }: StepProps) {
     setBusy(true)
     const inputs = runs.map((r) => r.graderInput)
     const [a, b] = await Promise.all([runGrader(st.code.A, inputs), runGrader(st.code.B, inputs)])
-    const flaggedBy = (res: { results?: GradeResult[] }) => runs.filter((_, i) => res.results?.[i]?.pass === false).map((r) => r.id)
+    const flaggedBy = (res: GraderRun) => runs.filter((_, i) => res.results?.[i]?.pass === false).map((r) => r.id)
     setRep({
       error: a.error || b.error ? `Grader error: ${a.error ?? b.error}. Fix it in step 3.` : undefined,
       rows: [
