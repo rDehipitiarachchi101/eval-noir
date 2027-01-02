@@ -130,6 +130,29 @@ test('one bad value never breaks a step or touches the rest of the save', () => 
   }
 })
 
+test('a grader with errors gets no ✓ and does not finish the step', async (t) => {
+  const score = (tp, fp, fn, tn, errors = 0) => ({ tp, fp, fn, tn, errors })
+  const A = score(7, 0, 0, 5)
+  const rows = [
+    ['a correct A and the best static B finish the step', A, score(5, 0, 1, 4), 'A', true],
+    ['a perfect B gets its own ✓', A, score(6, 0, 0, 4), 'AB', true],
+    ['B with an error on every trace', A, score(0, 0, 0, 0, 10), 'A', false],
+    ['A with one error', score(7, 0, 0, 4, 1), score(5, 0, 1, 4), '', false],
+    ["B's allowed mistake does not cover an error", A, score(6, 0, 0, 3, 1), 'A', false],
+    ['B with two mistakes', A, score(4, 0, 2, 4), 'A', false],
+  ]
+  for (const [label, a, b, tabs, step] of rows) {
+    await t.test(label, () => {
+      const html = page({ ...FULL, graded: { A: a, B: b } })
+      // A missing match throws, so a renamed label can't pass as "no ✓".
+      const mark = (pattern) => html.match(pattern)[1].trim()
+      const ticked = { A: mark(/>A · No writes([^<]*)</), B: mark(/>B · Internal accounts excluded([^<]*)</) }
+      assert.deepEqual(ticked, { A: tabs.includes('A') ? '✓' : '', B: tabs.includes('B') ? '✓' : '' })
+      assert.equal(mark(/<span class="sn">([^<]*)<\/span><span class="st">Write closed graders</), step ? '✓' : '3')
+    })
+  }
+})
+
 test('a step outside the Workshop opens the first one', () => {
   for (const step of [-1, 6, 1.5, '2']) assert.deepEqual(restore({ ...FULL, step }), { ...FULL, step: 0 })
 })

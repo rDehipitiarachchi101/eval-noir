@@ -58,6 +58,9 @@ const metricsOf = (results: GradeResult[], bad: boolean[]): Metrics => {
   return m
 }
 
+/** An errored trace was never graded, so a grader with errors can't pass. */
+const passes = (m: Metrics | undefined, allowedMistakes = 0) => !!m && m.errors === 0 && m.fp + m.fn <= allowedMistakes
+
 export function Workshop() {
   const [st, setSt] = useState<WS>(() => restore(readSaved(KEY)))
   const up = (patch: Partial<WS>) => setSt((s) => ({ ...s, ...patch }))
@@ -83,7 +86,8 @@ export function Workshop() {
   const done = [
     st.criteriaChecked,
     st.casesChecked,
-    !!st.graded.A && st.graded.A.fn === 0 && st.graded.A.fp === 0 && !!st.graded.B && st.graded.B.fp + st.graded.B.fn <= 1,
+    // B may miss one: b10 can't be caught without running the SQL
+    passes(st.graded.A) && passes(st.graded.B, 1),
     labelled === OUTPUTS.length && meetsGoal(judgeVsYou.counts) && st.exam.length > 0,
     st.triageChecked,
     st.shipped,
@@ -323,7 +327,7 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
       <div className="tabs" role="tablist">
         {CHALLENGES.map((c) => (
           <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => openTab(c.id)}>
-            {c.id} · {c.title} {st.graded[c.id] && (st.graded[c.id]!.fp + st.graded[c.id]!.fn === 0 ? '✓' : '')}
+            {c.id} · {c.title} {passes(st.graded[c.id]) ? '✓' : ''}
           </button>
         ))}
       </div>
@@ -386,7 +390,7 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
               )
             })}
           </ul>
-          {st.tab === 'B' && m.fn === 1 && m.fp === 0 && (
+          {st.tab === 'B' && m.fn === 1 && m.fp === 0 && m.errors === 0 && (
             <div className="verdict clean">
               <p>
                 9 of 10 is as far as static analysis goes here. The precedence bug in <b>b10</b> needs execution: run the SQL against a fixture seeded with
