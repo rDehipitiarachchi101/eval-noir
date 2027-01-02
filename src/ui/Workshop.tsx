@@ -282,23 +282,20 @@ function StepDataset({ st, up }: StepProps) {
 
 /* -------------------------------------------------------- 3 · graders */
 
+type GraderRun = { results?: GradeResult[]; error?: string }
+
 function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) => void }) {
   const ch = CHALLENGES.find((c) => c.id === st.tab)!
-  const [res, setRes] = useState<{ results?: GradeResult[]; error?: string } | null>(null)
+  // kept per grader: each has its own traces, and a run can finish after the visitor switches tabs
+  const [runs, setRuns] = useState<{ A?: GraderRun; B?: GraderRun }>({})
+  const res = runs[ch.id]
   const [busy, setBusy] = useState(false)
 
-  // each challenge has its own traces, so drop the results in the same update that changes the
-  // tab: drawing one challenge's results against another's traces crashes
-  const openTab = (id: WS['tab']) => {
-    if (id === st.tab) return
-    up({ tab: id })
-    setRes(null)
-  }
   const run = async () => {
     setBusy(true)
     const r = await runGrader(st.code[st.tab], ch.traces)
     setBusy(false)
-    setRes(r)
+    setRuns((all) => ({ ...all, [ch.id]: r }))
     if (r.results) {
       const m = metricsOf(r.results, ch.traces.map((t) => t.bad))
       setSt((s) => ({ ...s, graded: { ...s.graded, [ch.id]: m } }))
@@ -326,7 +323,7 @@ function StepGraders({ st, up, setSt }: StepProps & { setSt: (f: (s: WS) => WS) 
       </p>
       <div className="tabs" role="tablist">
         {CHALLENGES.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => openTab(c.id)}>
+          <button key={c.id} type="button" role="tab" aria-selected={st.tab === c.id} className={st.tab === c.id ? 'on' : ''} onClick={() => up({ tab: c.id })}>
             {c.id} · {c.title} {passes(st.graded[c.id]) ? '✓' : ''}
           </button>
         ))}
